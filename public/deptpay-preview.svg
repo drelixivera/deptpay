@@ -1,0 +1,70 @@
+<svg width="1200" height="630" viewBox="0 0 1200 630" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="DeptPay">
+  <defs>
+    <!-- Background gradient -->
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="630" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0f172a" />
+      <stop offset="1" stop-color="#1e293b" />
+    </linearGradient>
+
+    <!-- Soft blur for the corner glows -->
+    <filter id="blur" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="70" />
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1200" height="630" fill="url(#bg)" />
+
+  <!-- Subtle emerald glows (one per corner, symmetrical) -->
+  <g filter="url(#blur)" fill="#10b981">
+    <circle cx="0" cy="0" r="190" opacity="0.14" />
+    <circle cx="1200" cy="0" r="190" opacity="0.14" />
+    <circle cx="0" cy="630" r="190" opacity="0.14" />
+    <circle cx="1200" cy="630" r="190" opacity="0.14" />
+  </g>
+
+  <!-- Logo: receipt + checkmark (120 x 120, centered at x=600) -->
+  <g transform="translate(540 170) scale(3.75)">
+    <path
+      d="M7 3H25V29L22 26L19 29L16 26L13 29L10 26L7 29V3Z"
+      fill="#0b1120"
+      stroke="#334155"
+      stroke-width="0.6"
+      stroke-linejoin="round"
+    />
+    <path
+      d="M10.5 12.5L14.5 16.5L21.5 9"
+      stroke="#10b981"
+      stroke-width="3"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+    <rect x="10.5" y="20" width="11" height="2.4" rx="1.2" fill="#10b981" />
+  </g>
+
+  <!-- Brand name -->
+  <text
+    x="599"
+    y="430"
+    text-anchor="middle"
+    font-family="'Plus Jakarta Sans', 'Inter', 'SF Pro Display', 'Segoe UI', Helvetica, Arial, sans-serif"
+    font-size="112"
+    font-weight="800"
+    letter-spacing="-2"
+  >
+    <tspan fill="#ffffff">Dept</tspan><tspan fill="#10b981">Pay</tspan>
+  </text>
+
+  <!-- Subtext -->
+  <text
+    x="601"
+    y="574"
+    text-anchor="middle"
+    font-family="'Plus Jakarta Sans', 'Inter', 'SF Pro Display', 'Segoe UI', Helvetica, Arial, sans-serif"
+    font-size="20"
+    font-weight="500"
+    letter-spacing="3"
+    fill="#94a3b8"
+    opacity="0.75"
+  >Secure • Verified • Instant</text>
+</svg>
