@@ -1,6 +1,7 @@
 import React from 'react';
 import { ShieldCheck, GraduationCap, Sparkles } from 'lucide-react';
 import { formatClassSlug } from '../lib/utils';
+import { Logo } from '../components/Logo';
 
 interface NavbarProps {
   currentView: 'student' | 'admin';
@@ -31,21 +32,16 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onViewChange, class
             className="flex items-center gap-2 sm:gap-3 cursor-pointer shrink-0" 
             onClick={() => onViewChange('student')}
           >
-            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-white p-1 border border-slate-200/60 shadow-xs flex items-center justify-center shrink-0">
-              <img 
-                src="/lautech-logo.png" 
-                alt="LAUTECH Crest" 
-                className="w-full h-full object-contain"
-              />
+          <div>
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              {/* Add the Logo here */}
+              <Logo size={22} className="shrink-0" /> 
+              <span className="font-extrabold text-lg sm:text-xl tracking-tight text-slate-900">
+                Dept<span className="text-emerald-600">Pay</span>
+              </span>
             </div>
-            <div>
-              <div className="flex items-center gap-1.5 sm:gap-2">
-                <span className="font-extrabold text-lg sm:text-xl tracking-tight text-slate-900">
-                  Dept<span className="text-emerald-600">Pay</span>
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-500 hidden md:block">Receipt Verification & Recordkeeping</p>
-            </div>
+            <p className="text-[11px] text-slate-500 hidden md:block">Receipt Verification & Recordkeeping</p>
+          </div>
           </div>
 
           {/* View Switcher */}

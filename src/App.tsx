@@ -34,7 +34,7 @@ const AppContent = () => {
         setShowSplash(false);
       }, 800); // Slower fade out
       return () => clearTimeout(closeTimer);
-    }, 2500); // <-- Change 900 to 2500
+    }, 1200); // Timer's timeout
 
     return () => clearTimeout(timer);
   }, []);

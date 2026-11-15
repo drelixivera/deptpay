@@ -1,5 +1,6 @@
 import React from 'react';
 import { formatClassSlug } from '../lib/utils'; // <-- Import the helper
+import { Logo } from '../components/Logo'
 
 interface SplashScreenProps {
   fadeOut?: boolean;
@@ -17,11 +18,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ fadeOut, classSlug }
         
         {/* Logo */}
         <div className="w-20 h-20 rounded-2xl bg-white p-3 flex items-center justify-center shadow-2xl shadow-emerald-500/10 mb-6 animate-in zoom-in-95 duration-700 ease-out fill-mode-both">
-          <img 
-            src="/lautech-logo.png" 
-            alt="LAUTECH Crest" 
-            className="w-full h-full object-contain" 
-          />
+          <Logo size={56} />
         </div>
 
         {/* Brand Text */}
