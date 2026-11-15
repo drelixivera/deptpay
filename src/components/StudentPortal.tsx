@@ -1,23 +1,17 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { 
-  UploadCloud, 
+import {  
   Check, 
   Copy, 
   Search, 
   Clock, 
   CheckCircle2, 
   XCircle, 
-  AlertCircle, 
   Building2, 
-  ShieldAlert, 
-  Sparkles, 
+  ShieldAlert,  
   ArrowRight,
   Receipt,
   FileCheck2,
   Image,
-  ClipboardPaste,
-  X,
-  UserCheck,
   ChevronDown
 } from 'lucide-react';
 import type { Campaign, Submission } from '../types';

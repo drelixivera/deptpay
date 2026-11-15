@@ -1,5 +1,3 @@
-import React from 'react';
-
 export const Logo = ({ size = 32, className = "" }: { size?: number; className?: string }) => (
   <svg 
     width={size} 
