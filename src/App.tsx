@@ -107,7 +107,7 @@ const AppContent = () => {
               DeptPay • Class Receipt Verification Portal
             </p>
             <p className="text-slate-400 mt-1">
-  © 2026 DeptPay. All rights reserved. Built by Ojo Daniel Oluwaseunfunmi.
+  © 2026 DeptPay. All rights reserved.
             </p>
           </div>
         </div>
