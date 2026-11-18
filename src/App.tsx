@@ -106,8 +106,8 @@ const AppContent = () => {
             <p className="font-bold text-slate-800">
               DeptPay • Class Receipt Verification Portal
             </p>
-            <p className="text-slate-400 mt-0.5">
-              Ladoke Akintola University of Technology (LAUTECH), Ogbomoso
+            <p className="text-slate-400 mt-1">
+  © 2026 DeptPay. All rights reserved. Built by Ojo Daniel Oluwaseunfunmi.
             </p>
           </div>
         </div>
