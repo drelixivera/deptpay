@@ -519,7 +519,7 @@ export const AdminPortal: React.FC = () => {
           </form>
 
           <div className="mt-5 pt-4 border-t border-slate-100 text-[11px] text-slate-400">
-            🔒 Protected Portal • Authorized reps only
+           Authorized reps only
           </div>
         </div>
       </div>
@@ -615,12 +615,12 @@ export const AdminPortal: React.FC = () => {
         
         <div className="flex items-start justify-between w-full sm:w-auto">
           <div>
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+{/*<h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
               <span>Class Rep Control Center</span>
-            </h1>
-            <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5">
+            </h1>*/}
+            {/* <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5">
               Review student payments, approve receipts, and generate lecturer printouts.
-            </p>
+            </p> */}
           </div>
           
           {/* Log out moved here for mobile */}
