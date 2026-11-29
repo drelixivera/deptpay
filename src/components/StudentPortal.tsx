@@ -336,7 +336,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
           {getDepartmentName(classSlug)} Dues
         </h1>
         <p className="text-sm text-slate-500 mt-1">
-          Pay securely and verify instantly.
+         Save yourself the stress of uploading a fake receipt, it will be rejected.
         </p>
       </div>
 
@@ -402,7 +402,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
                   Select Payment Item
                 </label>
                 {loading ? (
-                  <div className="animate-pulse h-12 bg-slate-100 rounded-xl"></div>
+                  <div className="animate-pulse h-12 bg-slate-100 rounded-xl">Loading...</div>
                 ) : (
                   <div className="relative">
                     <select
