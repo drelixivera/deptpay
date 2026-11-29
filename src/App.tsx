@@ -1,3 +1,4 @@
+// Triggering deployment
 import { Analytics } from "@vercel/analytics/react"
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation } from 'react-router-dom';
