@@ -18,6 +18,7 @@ import type { Campaign, Submission } from '../types';
 import { getCampaigns, submitReceipt, getSubmissionsByMatric } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { getDepartmentName } from '../lib/utils';
+import { InstallPWA } from './InstallPWA';
 
 interface StudentPortalProps {
   classSlug: string;
@@ -328,8 +329,11 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
   }
 
   return (
-    <div className="max-w-lg mx-auto px-4 sm:px-6 py-6 pb-24 animate-in fade-in duration-500">
-      
+    <div className="max-w-lg mx-auto px-4 sm:px-6 py-6 pb-24 animate-in fade-in duration-500 relative">
+
+      {/* INSTALL FAB BUTTON */}
+      <InstallPWA />
+
       {/* Header */}
       <div className="text-center mb-8">
         <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight leading-tight">
