@@ -1,0 +1,189 @@
+import React, { useState, useEffect } from 'react';
+import { Html5QrcodeScanner } from 'html5-qrcode';
+import { X, CheckCircle2, AlertTriangle, PackageCheck } from 'lucide-react';
+import type { Submission } from '../types';
+import { markAsCollected } from '../lib/api';
+import { supabase } from '../lib/supabase';
+
+interface DistributionScannerProps {
+  onClose: () => void;
+}
+
+export const DistributionScanner: React.FC<DistributionScannerProps> = ({ onClose }) => {
+  const [scannedSubmission, setScannedSubmission] = useState<Submission | null>(null);
+  const [error, setError] = useState('');
+  const [isMarking, setIsMarking] = useState(false);
+
+  useEffect(() => {
+    // Initialize the scanner
+    const scanner = new Html5QrcodeScanner(
+      "qr-reader",
+      { fps: 10, qrbox: { width: 250, height: 250 } },
+      /* verbose= */ false
+    );
+
+    scanner.render(onScanSuccess, onScanFailure);
+
+    // Cleanup function
+    return () => {
+      scanner.clear().catch(error => {
+        console.error("Failed to clear html5QrcodeScanner. ", error);
+      });
+    };
+  }, []);
+
+  const onScanSuccess = async (decodedText: string) => {
+    // Prevent multiple scans at once
+    if (scannedSubmission) return;
+
+    try {
+      // Fetch the submission by ID (the QR code contains the submission ID)
+      const { data, error } = await supabase
+        .from('submissions')
+        .select('*, campaign:campaigns(*)')
+        .eq('id', decodedText)
+        .single();
+
+      if (error || !data) {
+        setError('Invalid QR Code. No matching submission found.');
+        return;
+      }
+
+      setScannedSubmission(data);
+      setError('');
+    } catch (err) {
+      setError('Failed to verify QR code.');
+    }
+  };
+
+  const onScanFailure = (error: any) => {
+    // We don't need to log every frame failure (it happens constantly while looking for a QR code)
+  };
+
+  const handleConfirmCollection = async () => {
+    if (!scannedSubmission) return;
+    setIsMarking(true);
+
+    try {
+      await markAsCollected(scannedSubmission.id);
+      setScannedSubmission({ ...scannedSubmission, collected_at: new Date().toISOString() });
+    } catch (err) {
+      setError('Failed to mark as collected. Please try again.');
+    } finally {
+      setIsMarking(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/90 backdrop-blur-sm p-4">
+      <div className="bg-white rounded-3xl w-full max-w-lg relative overflow-hidden flex flex-col max-h-[90vh]">
+        
+        {/* Header */}
+        <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+          <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <PackageCheck className="w-5 h-5 text-emerald-600" />
+            Distribution Mode
+          </h2>
+          <button onClick={onClose} className="p-2 bg-white rounded-full border border-slate-200 text-slate-500 hover:text-slate-800">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="p-4 flex-1 overflow-y-auto">
+          {/* If nothing is scanned yet, show the camera */}
+          {!scannedSubmission && (
+            <div className="space-y-4">
+              {error && (
+                <div className="p-3 bg-rose-50 text-rose-700 text-sm rounded-xl flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4" /> {error}
+                </div>
+              )}
+              <div id="qr-reader" className="w-full rounded-2xl overflow-hidden border-2 border-dashed border-slate-300"></div>
+              <p className="text-center text-sm text-slate-500">
+                Point the camera at the student's QR code.
+              </p>
+            </div>
+          )}
+
+          {/* If a code is scanned, show the result card */}
+          {scannedSubmission && (
+            <div className="text-center animate-in zoom-in-95">
+              {scannedSubmission.collected_at ? (
+                <div className="w-16 h-16 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <AlertTriangle className="w-8 h-8" />
+                </div>
+              ) : (
+                <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <CheckCircle2 className="w-8 h-8" />
+                </div>
+              )}
+
+              <h3 className="text-xl font-bold text-slate-900">
+                {scannedSubmission.collected_at ? 'Already Collected' : 'Payment Verified'}
+              </h3>
+              
+              <div className="mt-6 bg-slate-50 p-4 rounded-2xl border border-slate-200 text-left">
+                <div className="flex justify-between items-center mb-3">
+                  <span className="text-xs font-bold text-slate-400 uppercase">Status</span>
+                  <span className={`px-2 py-1 rounded-md text-xs font-bold ${
+                    scannedSubmission.status === 'approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
+                  }`}>
+                    {scannedSubmission.status.toUpperCase()}
+                  </span>
+                </div>
+                <div className="mb-3">
+                  <span className="text-xs text-slate-500 block">Student Name</span>
+                  <span className="font-bold text-slate-900 text-lg">{scannedSubmission.full_name}</span>
+                </div>
+                <div>
+                  <span className="text-xs text-slate-500 block">Matric Number</span>
+                  <span className="font-mono font-bold text-slate-900">{scannedSubmission.matric_number}</span>
+                </div>
+                <div className="mt-3 pt-3 border-t border-slate-200">
+                  <span className="text-xs text-slate-500 block">Item</span>
+                  <span className="font-semibold text-slate-800">{scannedSubmission.campaign?.title || 'Manual'}</span>
+                </div>
+              </div>
+
+              {scannedSubmission.status !== 'approved' && !scannedSubmission.collected_at && (
+                <div className="mt-4 p-3 bg-rose-50 text-rose-700 text-sm rounded-xl font-bold">
+                  ⚠️ Cannot hand over manual. Payment is not Approved.
+                </div>
+              )}
+
+              {scannedSubmission.collected_at ? (
+                <div className="mt-6">
+                  <p className="text-sm text-slate-500 mb-4">
+                    Collected on {new Date(scannedSubmission.collected_at).toLocaleString('en-GB')}
+                  </p>
+                  <button
+                    onClick={() => { setScannedSubmission(null); setError(''); }}
+                    className="w-full py-3 bg-slate-900 text-white font-bold rounded-xl"
+                  >
+                    Scan Next Student
+                  </button>
+                </div>
+              ) : (
+                <div className="mt-6 flex gap-2">
+                  <button
+                    onClick={() => { setScannedSubmission(null); setError(''); }}
+                    className="flex-1 py-3 bg-slate-100 text-slate-700 font-bold rounded-xl"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleConfirmCollection}
+                    disabled={isMarking || scannedSubmission.status !== 'approved'}
+                    className="flex-1 py-3 bg-emerald-600 text-white font-bold rounded-xl disabled:opacity-50 flex items-center justify-center gap-2"
+                  >
+                    {isMarking ? 'Saving...' : 'Confirm Handover'}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

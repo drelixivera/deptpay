@@ -33,6 +33,9 @@ import {
 } from '../lib/api';
 import { exportSubmissionsToPDF } from '../lib/exportPdf';
 import { ReceiptModal } from './ReceiptModal';
+import { DistributionScanner } from './DistributionScanner';
+import { PackageCheck } from 'lucide-react';
+
 
 export const AdminPortal: React.FC = () => {
   // Auth state
@@ -66,6 +69,7 @@ export const AdminPortal: React.FC = () => {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showManageModal, setShowManageModal] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
+  const [showDistribution, setShowDistribution] = useState(false);
 
   const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
     setToast({ message, type });
@@ -659,6 +663,14 @@ export const AdminPortal: React.FC = () => {
               <FileSpreadsheet className="w-4 h-4 text-emerald-400 shrink-0" />
               <span>Export PDF</span>
             </button>
+
+            <button
+              onClick={() => setShowDistribution(true)}
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer shrink-0"
+          >
+              <PackageCheck className="w-4 h-4 shrink-0" />
+              <span>Distribution</span>
+            </button>
           </div>
 
           {/* Desktop Log out */}
@@ -1047,6 +1059,10 @@ export const AdminPortal: React.FC = () => {
 
       {/* Create campaign modal */}
       {renderCreateCampaignModal()}
+
+      {showDistribution && (
+        <DistributionScanner onClose={() => setShowDistribution(false)} />
+      )}
 
       {/* Receipt modal */}
       {activeReceipt && (

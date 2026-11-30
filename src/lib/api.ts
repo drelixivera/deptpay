@@ -415,3 +415,16 @@ export async function updateSubmissionStatus(
 
   if (error) throw error;
 }
+//-----------------------------------------------
+// Function to mark a submission as collected
+//-----------------------------------------------
+export async function markAsCollected(submissionId: string): Promise<void> {
+  if (!isSupabaseConfigured) return;
+
+  const { error } = await supabase
+    .from('submissions')
+    .update({ collected_at: new Date().toISOString() })
+    .eq('id', submissionId);
+
+  if (error) throw error;
+}
