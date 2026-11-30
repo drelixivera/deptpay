@@ -56,7 +56,7 @@ export const DistributionScanner: React.FC<DistributionScannerProps> = ({ onClos
     }
   };
 
-  const onScanFailure = (error: any) => {
+    const onScanFailure = () => {
     // We don't need to log every frame failure (it happens constantly while looking for a QR code)
   };
 
