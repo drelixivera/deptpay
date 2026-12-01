@@ -613,18 +613,29 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
                     </div>
 
                     <div className="flex items-center justify-between pt-3 border-t border-slate-100">
-                      {sub.status === 'approved' && (
-                      <div className="flex items-center gap-2">
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-100">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Approved
-                        </span>
-                        <button
-                          onClick={() => setQrSubmission(sub)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 transition-colors cursor-pointer"
-    >
-                          <QrCode className="w-3.5 h-3.5" /> Show QR
-                        </button>
-                      </div>
+                                            {sub.status === 'approved' && (
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-100">
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Approved
+                          </span>
+
+                          {/* ADD THE COLLECTED BADGE HERE */}
+                          {sub.collected_at && (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">
+                              <CheckCircle2 className="w-3.5 h-3.5" /> Collected
+                            </span>
+                          )}
+
+                          {/* Only show the QR code if they haven't collected yet */}
+                          {!sub.collected_at && (
+                            <button
+                              onClick={() => setQrSubmission(sub)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                            >
+                              <QrCode className="w-3.5 h-3.5" /> Show QR
+                            </button>
+                          )}
+                        </div>
                       )}
                       {sub.status === 'pending' && (
                         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-100">

@@ -323,11 +323,19 @@ export const AdminPortal: React.FC = () => {
 
   const pendingCount = submissions.filter((s) => s.status === 'pending').length;
   const approvedCount = submissions.filter((s) => s.status === 'approved').length;
+  // calculate how many approved students have actually collected their manual
+  const collectedCount = submissions.filter((s) => s.status === 'approved' && s.collected_at !== null).length;
     const activeCampaignsCount = campaigns.filter((c) => c.is_active && c.class_id === repProfile?.class_id).length;
 
   // Filtering & Pagination
-  const filteredSubmissions = submissions.filter((s) => {
-    const matchesStatus = statusFilter === 'all' || s.status === statusFilter;
+    const filteredSubmissions = submissions.filter((s) => {
+    let matchesStatus = statusFilter === 'all' || s.status === statusFilter;
+    
+    // Special case: If filtering by "collected", check the collected_at field
+    if (statusFilter === 'collected') {
+       matchesStatus = s.status === 'approved' && s.collected_at != null;
+    }
+
     const query = searchQuery.toLowerCase().trim();
     const matchesSearch =
       !query ||
@@ -717,7 +725,7 @@ export const AdminPortal: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center gap-3">
+                <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center gap-3">
           <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center shrink-0">
             <Users className="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
@@ -725,8 +733,12 @@ export const AdminPortal: React.FC = () => {
             <span className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider block truncate">
               Approved
             </span>
-            <div className="text-base sm:text-xl font-black text-slate-900 truncate">
-              {approvedCount} {approvedCount === 1 ? 'student' : 'students'}
+            <div className="text-base sm:text-xl font-black text-slate-900 truncate flex items-baseline gap-1">
+              {approvedCount} <span className="text-sm font-semibold text-slate-500">total</span>
+            </div>
+            {/* Add this sub-text */}
+            <div className="text-[11px] font-bold text-emerald-600 mt-0.5 truncate">
+              {collectedCount} collected
             </div>
           </div>
         </div>
@@ -826,17 +838,26 @@ export const AdminPortal: React.FC = () => {
                       {sub.matric_number}
                     </span>
                   </div>
-                  <span
-                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider shrink-0 ${
-                      sub.status === 'approved'
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        : sub.status === 'rejected'
-                        ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                        : 'bg-amber-50 text-amber-700 border border-amber-200'
-                    }`}
-                  >
-                    {sub.status}
-                  </span>
+                                    <div className="flex flex-col items-end gap-1 shrink-0">
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                        sub.status === 'approved'
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : sub.status === 'rejected'
+                          ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                          : 'bg-amber-50 text-amber-700 border border-amber-200'
+                      }`}
+                    >
+                      {sub.status}
+                    </span>
+                    
+                    {/* ADD THE COLLECTED BADGE HERE */}
+                    {sub.collected_at && (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200">
+                        Collected
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-between text-xs text-slate-500">
@@ -929,18 +950,28 @@ export const AdminPortal: React.FC = () => {
                     <td className="py-3.5 px-4 text-slate-500">
                       {new Date(sub.created_at).toLocaleDateString('en-GB')}
                     </td>
-                    <td className="py-3.5 px-4">
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${
-                          sub.status === 'approved'
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : sub.status === 'rejected'
-                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                            : 'bg-amber-50 text-amber-700 border border-amber-200'
-                        }`}
-                      >
-                        {sub.status}
-                      </span>
+                                        <td className="py-3.5 px-4">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${
+                            sub.status === 'approved'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : sub.status === 'rejected'
+                              ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                              : 'bg-amber-50 text-amber-700 border border-amber-200'
+                          }`}
+                        >
+                          {sub.status}
+                        </span>
+                        
+                        {/* ADD THE COLLECTED BADGE HERE */}
+                        {sub.collected_at && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200">
+                            <CheckCircle className="w-3 h-3" />
+                            Collected
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="py-3.5 px-4 text-right space-x-1">
                       <button
