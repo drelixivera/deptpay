@@ -57,7 +57,7 @@ export const AdminPortal: React.FC = () => {
   const [loading, setLoading] = useState(true);
 
   // Filters
-  const [statusFilter, setStatusFilter] = useState<'all' | SubmissionStatus>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | SubmissionStatus | 'collected'>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   // Pagination
