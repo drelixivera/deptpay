@@ -308,7 +308,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
     try {
       const results = await getSubmissionsByMatric(searchMatric.trim(), classId);
       setSearchedSubmissions(results);
-    } catch (err: unknown) {
+    } catch {
       if (!navigator.onLine) setSearchError('You are currently offline.');
       else setSearchError('Could not retrieve status. Please try again.');
     } finally {

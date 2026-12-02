@@ -7,9 +7,10 @@ import { supabase } from '../lib/supabase';
 
 interface DistributionScannerProps {
   onClose: () => void;
+  onCollected?: (submissionId: string, collectedAt: string) => void;
 }
 
-export const DistributionScanner: React.FC<DistributionScannerProps> = ({ onClose }) => {
+export const DistributionScanner: React.FC<DistributionScannerProps> = ({ onClose, onCollected }) => {
   const [scannedSubmission, setScannedSubmission] = useState<Submission | null>(null);
   const [error, setError] = useState('');
   const [isMarking, setIsMarking] = useState(false);
@@ -57,7 +58,7 @@ export const DistributionScanner: React.FC<DistributionScannerProps> = ({ onClos
 
       setScannedSubmission(data);
       setError('');
-    } catch (err) {
+    } catch {
       setError('Failed to verify QR code.');
     }
   };
@@ -72,8 +73,10 @@ export const DistributionScanner: React.FC<DistributionScannerProps> = ({ onClos
 
     try {
       await markAsCollected(scannedSubmission.id);
-      setScannedSubmission({ ...scannedSubmission, collected_at: new Date().toISOString() });
-    } catch (err) {
+      const collectedAt = new Date().toISOString();
+      setScannedSubmission({ ...scannedSubmission, collected_at: collectedAt });
+      onCollected?.(scannedSubmission.id, collectedAt);
+    } catch {
       setError('Failed to mark as collected. Please try again.');
     } finally {
       setIsMarking(false);

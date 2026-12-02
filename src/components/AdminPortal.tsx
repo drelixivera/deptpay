@@ -136,7 +136,7 @@ export const AdminPortal: React.FC = () => {
 
       const [camps, subs] = await Promise.all([
         getCampaigns(repProfile.class_id), // <-- Add class ID here!
-        getSubmissions(lockedCampaignId),
+        getSubmissions(lockedCampaignId, repProfile.class_id),
       ]);
       setCampaigns(camps);
       setSubmissions(subs);
@@ -783,12 +783,12 @@ export const AdminPortal: React.FC = () => {
             </button>
           </div>
 
-          <div className="flex items-center justify-between sm:justify-start gap-1 bg-slate-200/70 p-1 rounded-xl">
-            {(['all', 'pending', 'approved', 'rejected'] as const).map((status) => (
+          <div className="flex items-center justify-between sm:justify-start gap-1 bg-slate-200/70 p-1 rounded-xl overflow-x-auto">
+            {(['all', 'pending', 'approved', 'collected', 'rejected'] as const).map((status) => (
               <button
                 key={status}
                 onClick={() => setStatusFilter(status)}
-                className={`flex-1 sm:flex-initial px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold capitalize transition-all cursor-pointer text-center ${
+                className={`flex-1 sm:flex-initial px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold capitalize transition-all cursor-pointer text-center whitespace-nowrap ${
                   statusFilter === status
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -1092,7 +1092,14 @@ export const AdminPortal: React.FC = () => {
       {renderCreateCampaignModal()}
 
       {showDistribution && (
-        <DistributionScanner onClose={() => setShowDistribution(false)} />
+        <DistributionScanner
+          onClose={() => setShowDistribution(false)}
+          onCollected={(submissionId, collectedAt) => {
+            setSubmissions((prev) =>
+              prev.map((s) => (s.id === submissionId ? { ...s, collected_at: collectedAt } : s))
+            );
+          }}
+        />
       )}
 
       {/* Receipt modal */}
