@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
-import { X, CheckCircle, XCircle, ExternalLink, Calendar, Phone, CreditCard, AlertTriangle, Info } from 'lucide-react';
+import { X, CheckCircle, XCircle, ExternalLink, Calendar, Phone, CreditCard, AlertTriangle, Info, ArrowRight } from 'lucide-react';
 import type { Submission } from '../types';
 
 interface ReceiptModalProps {
   submission: Submission | null;
   onClose: () => void;
-  onApprove: (id: string) => Promise<void>;
-  onReject: (id: string, reason: string) => Promise<void>;
+  onApprove: (id: string) => Promise<boolean | void>;
+  onReject: (id: string, reason: string) => Promise<boolean | void>;
+  remainingPendingCount?: number;
+  onNextPending?: () => void;
 }
 
 export const ReceiptModal: React.FC<ReceiptModalProps> = ({
@@ -14,6 +16,8 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
   onClose,
   onApprove,
   onReject,
+  remainingPendingCount = 0,
+  onNextPending,
 }) => {
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('Amount on receipt does not match required fee');
@@ -25,11 +29,21 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
   // Check if this was automatically replaced by the system
   const isSystemReplaced = submission.rejection_reason === 'Replaced by a new upload from the student.';
 
+  const advanceOrClose = () => {
+    if (onNextPending && remainingPendingCount > 0) {
+      onNextPending();
+    } else {
+      onClose();
+    }
+  };
+
   const handleApprove = async () => {
     setActionLoading(true);
     try {
-      await onApprove(submission.id);
-      onClose();
+      const result = await onApprove(submission.id);
+      if (result !== false) {
+        advanceOrClose();
+      }
     } finally {
       setActionLoading(false);
     }
@@ -39,9 +53,11 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
     setActionLoading(true);
     const finalReason = reason === 'other' ? customReason : reason;
     try {
-      await onReject(submission.id, finalReason);
-      setRejecting(false);
-      onClose();
+      const result = await onReject(submission.id, finalReason);
+      if (result !== false) {
+        setRejecting(false);
+        advanceOrClose();
+      }
     } finally {
       setActionLoading(false);
     }
@@ -229,6 +245,17 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                   {submission.status === 'approved' ? 'Approved' : 'Approve Receipt'}
                 </button>
               </div>
+            )}
+
+            {onNextPending && remainingPendingCount > 0 && !rejecting && (
+              <button
+                onClick={onNextPending}
+                disabled={actionLoading}
+                className="w-full mt-2 py-2 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <span>Skip to Next Pending ({remainingPendingCount} left)</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
             )}
           </div>
         </div>

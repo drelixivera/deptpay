@@ -64,6 +64,10 @@ export const AdminPortal: React.FC = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 10;
 
+  // Bulk selection
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [isBulkApproving, setIsBulkApproving] = useState(false);
+
   // Modals & feedback
   const [activeReceipt, setActiveReceipt] = useState<Submission | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -106,10 +110,11 @@ export const AdminPortal: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, lockedCampaignId]);
 
-  // Reset pagination on filter change
+  // Reset pagination & bulk selection on filter change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, statusFilter]);
+    setSelectedIds([]);
+  }, [searchQuery, statusFilter, lockedCampaignId]);
 
       const loadData = async () => {
     if (!repProfile?.class_id) return; // Guard clause
@@ -183,7 +188,7 @@ export const AdminPortal: React.FC = () => {
     setCampaigns([]);
   };
 
-  const handleApprove = async (id: string) => {
+  const handleApprove = async (id: string): Promise<boolean> => {
     try {
       await updateSubmissionStatus(id, 'approved');
       setSubmissions((prev) =>
@@ -191,17 +196,20 @@ export const AdminPortal: React.FC = () => {
           s.id === id ? { ...s, status: 'approved', reviewed_at: new Date().toISOString() } : s
         )
       );
+      setSelectedIds((prev) => prev.filter((item) => item !== id));
       showToast('Receipt approved & recorded!', 'success');
+      return true;
     } catch (err: any) {
       if (err?.code === '23505' || err?.message?.includes('unique') || err?.message?.includes('duplicate')) {
         showToast('Cannot approve: An active or approved submission already exists for this student.', 'error');
       } else {
         showToast(err?.message || 'Failed to approve receipt. Check connection.', 'error');
       }
+      return false;
     }
   };
 
-  const handleReject = async (id: string, reason: string) => {
+  const handleReject = async (id: string, reason: string): Promise<boolean> => {
     try {
       await updateSubmissionStatus(id, 'rejected', reason);
       setSubmissions((prev) =>
@@ -211,9 +219,50 @@ export const AdminPortal: React.FC = () => {
             : s
         )
       );
+      setSelectedIds((prev) => prev.filter((item) => item !== id));
       showToast('Receipt marked as rejected.', 'info');
+      return true;
     } catch {
       showToast('Failed to update receipt. Check connection.', 'error');
+      return false;
+    }
+  };
+
+  const handleBulkApprove = async () => {
+    if (selectedIds.length === 0 || isBulkApproving) return;
+    setIsBulkApproving(true);
+
+    const succeededIds: string[] = [];
+    let failedCount = 0;
+    const reviewedAt = new Date().toISOString();
+
+    for (const id of selectedIds) {
+      try {
+        await updateSubmissionStatus(id, 'approved');
+        succeededIds.push(id);
+      } catch {
+        failedCount++;
+      }
+    }
+
+    if (succeededIds.length > 0) {
+      const succeededSet = new Set(succeededIds);
+      setSubmissions((prev) =>
+        prev.map((s) =>
+          succeededSet.has(s.id) ? { ...s, status: 'approved', reviewed_at: reviewedAt } : s
+        )
+      );
+    }
+
+    setSelectedIds([]);
+    setIsBulkApproving(false);
+
+    if (failedCount === 0) {
+      showToast(`Approved ${succeededIds.length} ${succeededIds.length === 1 ? 'receipt' : 'receipts'}!`, 'success');
+    } else if (succeededIds.length > 0) {
+      showToast(`Approved ${succeededIds.length}, but ${failedCount} failed (possible duplicate).`, 'info');
+    } else {
+      showToast('Could not approve selected receipts. Check connection or duplicates.', 'error');
     }
   };
 
@@ -350,6 +399,44 @@ export const AdminPortal: React.FC = () => {
     (currentPage - 1) * ITEMS_PER_PAGE,
     currentPage * ITEMS_PER_PAGE
   );
+
+  const isApprovable = (sub: Submission) =>
+    sub.status !== 'approved' && sub.rejection_reason !== 'Replaced by a new upload from the student.';
+
+  const selectableOnPage = currentSubmissions.filter(isApprovable);
+  const allPageSelected =
+    selectableOnPage.length > 0 && selectableOnPage.every((s) => selectedIds.includes(s.id));
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const toggleSelectAllPage = () => {
+    if (allPageSelected) {
+      const pageIds = new Set(selectableOnPage.map((s) => s.id));
+      setSelectedIds((prev) => prev.filter((id) => !pageIds.has(id)));
+    } else {
+      const next = new Set(selectedIds);
+      selectableOnPage.forEach((s) => next.add(s.id));
+      setSelectedIds(Array.from(next));
+    }
+  };
+
+  const pendingQueue = filteredSubmissions.filter(
+    (s) => s.status === 'pending' && s.id !== activeReceipt?.id
+  );
+
+  const handleNextPending = () => {
+    if (!activeReceipt) return;
+    const currentIndex = filteredSubmissions.findIndex((s) => s.id === activeReceipt.id);
+    const afterCurrent = filteredSubmissions
+      .slice(currentIndex + 1)
+      .find((s) => s.status === 'pending');
+    const nextPending = afterCurrent || pendingQueue[0] || null;
+    setActiveReceipt(nextPending);
+  };
 
   const renderCreateCampaignModal = () => {
     if (!showCreateModal) return null;
@@ -820,8 +907,47 @@ export const AdminPortal: React.FC = () => {
           </div>
         </div>
 
+        {/* Bulk Action Bar */}
+        {selectedIds.length > 0 && (
+          <div className="px-3 sm:px-4 py-2.5 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between gap-2 animate-in fade-in duration-150">
+            <span className="text-xs font-bold text-emerald-900">
+              {selectedIds.length} {selectedIds.length === 1 ? 'receipt' : 'receipts'} selected
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setSelectedIds([])}
+                disabled={isBulkApproving}
+                className="px-2.5 py-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 bg-white border border-slate-200 rounded-lg cursor-pointer disabled:opacity-50"
+              >
+                Clear
+              </button>
+              <button
+                onClick={handleBulkApprove}
+                disabled={isBulkApproving}
+                className="px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-50"
+              >
+                <CheckCircle className="w-3.5 h-3.5" />
+                <span>{isBulkApproving ? 'Approving...' : `Approve Selected (${selectedIds.length})`}</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Mobile cards */}
         <div className="block md:hidden divide-y divide-slate-100">
+          {!loading && selectableOnPage.length > 0 && (
+            <div className="px-3.5 py-2 bg-slate-50/70 flex items-center justify-between text-xs">
+              <label className="flex items-center gap-2 font-bold text-slate-600 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={allPageSelected}
+                  onChange={toggleSelectAllPage}
+                  className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                />
+                <span>Select all approvable on page ({selectableOnPage.length})</span>
+              </label>
+            </div>
+          )}
           {loading ? (
             <div className="text-center py-10 text-slate-400 text-xs">Loading submissions...</div>
           ) : filteredSubmissions.length === 0 ? (
@@ -832,11 +958,22 @@ export const AdminPortal: React.FC = () => {
             currentSubmissions.map((sub) => (
               <div key={sub.id} className="p-3.5 hover:bg-slate-50/60 transition-colors space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h2 className="font-extrabold text-slate-900 text-sm truncate">{sub.full_name}</h2>
-                    <span className="font-mono font-bold text-xs text-emerald-800">
-                      {sub.matric_number}
-                    </span>
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    {isApprovable(sub) && (
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(sub.id)}
+                        onChange={() => toggleSelectOne(sub.id)}
+                        aria-label={`Select ${sub.full_name}`}
+                        className="mt-1 w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer shrink-0"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <h2 className="font-extrabold text-slate-900 text-sm truncate">{sub.full_name}</h2>
+                      <span className="font-mono font-bold text-xs text-emerald-800">
+                        {sub.matric_number}
+                      </span>
+                    </div>
                   </div>
                                     <div className="flex flex-col items-end gap-1 shrink-0">
                     <span
@@ -905,6 +1042,18 @@ export const AdminPortal: React.FC = () => {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-200 sticky top-0 z-10 shadow-sm">
               <tr>
+                <th className="py-3 pl-4 pr-2 w-10">
+                  {selectableOnPage.length > 0 && (
+                    <input
+                      type="checkbox"
+                      checked={allPageSelected}
+                      onChange={toggleSelectAllPage}
+                      title="Select all approvable on this page"
+                      aria-label="Select all approvable on this page"
+                      className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                    />
+                  )}
+                </th>
                 <th className="py-3 px-4">Student</th>
                 <th className="py-3 px-4">Matric No</th>
                 <th className="py-3 px-4">Payment Item</th>
@@ -917,19 +1066,30 @@ export const AdminPortal: React.FC = () => {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="text-center py-10 text-slate-400">
+                  <td colSpan={8} className="text-center py-10 text-slate-400">
                     Loading records...
                   </td>
                 </tr>
               ) : filteredSubmissions.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="text-center py-12 text-slate-400">
+                  <td colSpan={8} className="text-center py-12 text-slate-400">
                     No submissions found matching this filter.
                   </td>
                 </tr>
               ) : (
                 currentSubmissions.map((sub) => (
                   <tr key={sub.id} className="hover:bg-slate-50/70 transition-colors">
+                    <td className="py-3.5 pl-4 pr-2">
+                      {isApprovable(sub) && (
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(sub.id)}
+                          onChange={() => toggleSelectOne(sub.id)}
+                          aria-label={`Select ${sub.full_name}`}
+                          className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                        />
+                      )}
+                    </td>
                     <td className="py-3.5 px-4 font-semibold text-slate-900">
                       <div>{sub.full_name}</div>
                       {sub.phone_number && (
@@ -1105,10 +1265,13 @@ export const AdminPortal: React.FC = () => {
       {/* Receipt modal */}
       {activeReceipt && (
         <ReceiptModal
+          key={activeReceipt.id}
           submission={activeReceipt}
           onClose={() => setActiveReceipt(null)}
           onApprove={handleApprove}
           onReject={handleReject}
+          remainingPendingCount={pendingQueue.length}
+          onNextPending={handleNextPending}
         />
       )}
 
