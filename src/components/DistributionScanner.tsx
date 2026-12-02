@@ -13,31 +13,37 @@ export const DistributionScanner: React.FC<DistributionScannerProps> = ({ onClos
   const [scannedSubmission, setScannedSubmission] = useState<Submission | null>(null);
   const [error, setError] = useState('');
   const [isMarking, setIsMarking] = useState(false);
+  const [cameraKey, setCameraKey] = useState(0);
 
   useEffect(() => {
-    // Initialize the scanner
-    const scanner = new Html5QrcodeScanner(
-      "qr-reader",
-      { fps: 10, qrbox: { width: 250, height: 250 } },
-      /* verbose= */ false
-    );
+    if (scannedSubmission) return;
 
-    scanner.render(onScanSuccess, onScanFailure);
+    // We add a tiny delay so React can finish rendering the div
+    const timer = setTimeout(() => {
+      const scanner = new Html5QrcodeScanner(
+        "qr-reader",
+        { fps: 10, qrbox: { width: 250, height: 250 } },
+        false
+      );
 
-    // Cleanup function
-    return () => {
-      scanner.clear().catch(error => {
-        console.error("Failed to clear html5QrcodeScanner. ", error);
-      });
-    };
-  }, []);
+      scanner.render(onScanSuccess, onScanFailure);
+
+      // Store the scanner instance so we can clear it later
+      return () => {
+        scanner.clear().catch(error => {
+          console.error("Failed to clear html5QrcodeScanner. ", error);
+        });
+      };
+    }, 100); // 100ms delay
+
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scannedSubmission, cameraKey]);
 
   const onScanSuccess = async (decodedText: string) => {
-    // Prevent multiple scans at once
     if (scannedSubmission) return;
 
     try {
-      // Fetch the submission by ID (the QR code contains the submission ID)
       const { data, error } = await supabase
         .from('submissions')
         .select('*, campaign:campaigns(*)')
@@ -157,8 +163,12 @@ export const DistributionScanner: React.FC<DistributionScannerProps> = ({ onClos
                     Collected on {new Date(scannedSubmission.collected_at).toLocaleString('en-GB')}
                   </p>
                   <button
-                    onClick={() => { setScannedSubmission(null); setError(''); }}
-                    className="w-full py-3 bg-slate-900 text-white font-bold rounded-xl"
+                    onClick={() => { 
+                      setScannedSubmission(null); 
+                      setError(''); 
+                      setCameraKey(prev => prev + 1); 
+                    }}
+                    className="w-full py-3 bg-slate-900 text-white font-bold rounded-xl cursor-pointer"
                   >
                     Scan Next Student
                   </button>
