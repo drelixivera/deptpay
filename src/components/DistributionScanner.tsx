@@ -165,9 +165,9 @@ export const DistributionScanner: React.FC<DistributionScannerProps> = ({ onClos
                 </div>
               ) : (
                 <div className="mt-6 flex gap-2">
-                  <button
-                    onClick={() => { setScannedSubmission(null); setError(''); }}
-                    className="flex-1 py-3 bg-slate-100 text-slate-700 font-bold rounded-xl"
+                    <button
+                    onClick={onClose}
+                    className="flex-1 py-3 bg-slate-100 text-slate-700 font-bold rounded-xl cursor-pointer"
                   >
                     Cancel
                   </button>
