@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Html5QrcodeScanner } from 'html5-qrcode';
 import { X, CheckCircle2, AlertTriangle, PackageCheck } from 'lucide-react';
 import type { Submission } from '../types';
@@ -15,29 +15,57 @@ export const DistributionScanner: React.FC<DistributionScannerProps> = ({ onClos
   const [error, setError] = useState('');
   const [isMarking, setIsMarking] = useState(false);
   const [cameraKey, setCameraKey] = useState(0);
+  const scannerRef = useRef<Html5QrcodeScanner | null>(null);
+
+  const stopScanner = async () => {
+    const readerEl = document.getElementById('qr-reader');
+    if (readerEl) {
+      const videos = readerEl.querySelectorAll('video');
+      videos.forEach((video) => {
+        const stream = video.srcObject as MediaStream | null;
+        stream?.getTracks().forEach((track) => track.stop());
+        video.srcObject = null;
+      });
+    }
+
+    if (scannerRef.current) {
+      const instance = scannerRef.current;
+      scannerRef.current = null;
+      await instance.clear().catch((err) => {
+        console.error('Failed to clear html5QrcodeScanner.', err);
+      });
+    }
+  };
+
+  const handleClose = async () => {
+    await stopScanner();
+    onClose();
+  };
 
   useEffect(() => {
     if (scannedSubmission) return;
 
-    // We add a tiny delay so React can finish rendering the div
+    let cancelled = false;
+
+    // Small delay so React finishes rendering #qr-reader
     const timer = setTimeout(() => {
+      if (cancelled || !document.getElementById('qr-reader')) return;
+
       const scanner = new Html5QrcodeScanner(
-        "qr-reader",
+        'qr-reader',
         { fps: 10, qrbox: { width: 250, height: 250 } },
         false
       );
 
+      scannerRef.current = scanner;
       scanner.render(onScanSuccess, onScanFailure);
+    }, 100);
 
-      // Store the scanner instance so we can clear it later
-      return () => {
-        scanner.clear().catch(error => {
-          console.error("Failed to clear html5QrcodeScanner. ", error);
-        });
-      };
-    }, 100); // 100ms delay
-
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      void stopScanner();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scannedSubmission, cameraKey]);
 
@@ -93,7 +121,7 @@ export const DistributionScanner: React.FC<DistributionScannerProps> = ({ onClos
             <PackageCheck className="w-5 h-5 text-emerald-600" />
             Distribution Mode
           </h2>
-          <button onClick={onClose} className="p-2 bg-white rounded-full border border-slate-200 text-slate-500 hover:text-slate-800">
+          <button onClick={handleClose} className="p-2 bg-white rounded-full border border-slate-200 text-slate-500 hover:text-slate-800 cursor-pointer">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -179,7 +207,7 @@ export const DistributionScanner: React.FC<DistributionScannerProps> = ({ onClos
               ) : (
                 <div className="mt-6 flex gap-2">
                     <button
-                    onClick={onClose}
+                    onClick={handleClose}
                     className="flex-1 py-3 bg-slate-100 text-slate-700 font-bold rounded-xl cursor-pointer"
                   >
                     Cancel
