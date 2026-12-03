@@ -589,7 +589,7 @@ export const AdminPortal: React.FC = () => {
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="xxxxxxx@deptpay.local"
+                placeholder="xxxxxxx@example.com"
                 className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
               />
             </div>
@@ -707,72 +707,95 @@ export const AdminPortal: React.FC = () => {
   // ---------------------------------------------------------------------------
   // Dashboard
   // ---------------------------------------------------------------------------
+  const lockedCampaign = campaigns.find((c) => c.id === lockedCampaignId);
+
   return (
-    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-4 sm:space-y-6">
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-5 sm:space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        
-        <div className="flex items-start justify-between w-full sm:w-auto">
-          <div>
-{/*<h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-              <span>Class Rep Control Center</span>
-            </h1>*/}
-            {/* <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5">
-              Review student payments, approve receipts, and generate lecturer printouts.
-            </p> */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-start justify-between gap-3 min-w-0">
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-md">
+                Active Collection
+              </span>
+              {lockedCampaign?.course_code && (
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
+                  {lockedCampaign.course_code}
+                </span>
+              )}
+              {lockedCampaign && (
+                <span className="text-[11px] font-extrabold text-slate-700">
+                  ₦{lockedCampaign.amount.toLocaleString()}
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight truncate">
+                {lockedCampaign?.title || 'Loading...'}
+              </h1>
+              <button
+                onClick={() => {
+                  setLockedCampaignId('');
+                  setSubmissions([]);
+                }}
+                title="Switch to another payment item"
+                className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 hover:text-slate-900 rounded-lg text-[11px] font-bold transition-colors cursor-pointer shrink-0"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Switch</span>
+              </button>
+            </div>
           </div>
-          
-          {/* Log out moved here for mobile */}
+
+          {/* Mobile Log Out */}
           <button
             onClick={handleLogout}
             title="Log Out"
-            className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer shrink-0 sm:hidden"
+            className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer shrink-0 lg:hidden"
           >
             <LogOut className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
-          {/* Primary Action: New Item (Full width on mobile) */}
+        {/* Action Bar */}
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
           <button
             onClick={() => setShowCreateModal(true)}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer shrink-0"
+            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl transition-all shadow-2xs cursor-pointer whitespace-nowrap"
           >
-            <Plus className="w-4 h-4 shrink-0" />
-            <span>Create New Item</span>
+            <Plus className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>New Item</span>
           </button>
 
-          {/* Secondary Actions: Manage & Export (Side by side on mobile) */}
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <button
-              onClick={() => setShowManageModal(true)}
-              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl transition-all shadow-2xs cursor-pointer shrink-0"
-            >
-              <Archive className="w-4 h-4 shrink-0" />
-              <span>Manage</span>
-            </button>
-            <button
-              onClick={handleExport}
-              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer shrink-0"
-            >
-              <FileSpreadsheet className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span>Export PDF</span>
-            </button>
-
-            <button
-              onClick={() => setShowDistribution(true)}
-              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer shrink-0"
+          <button
+            onClick={() => setShowManageModal(true)}
+            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl transition-all shadow-2xs cursor-pointer whitespace-nowrap"
           >
-              <PackageCheck className="w-4 h-4 shrink-0" />
-              <span>Distribution</span>
-            </button>
-          </div>
+            <Archive className="w-4 h-4 text-slate-500 shrink-0" />
+            <span>Manage</span>
+          </button>
 
-          {/* Desktop Log out */}
+          <button
+            onClick={handleExport}
+            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer whitespace-nowrap"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>Export PDF</span>
+          </button>
+
+          <button
+            onClick={() => setShowDistribution(true)}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-all shadow-xs cursor-pointer whitespace-nowrap"
+          >
+            <PackageCheck className="w-4 h-4 shrink-0" />
+            <span>Distribution</span>
+          </button>
+
           <button
             onClick={handleLogout}
             title="Log Out"
-            className="hidden sm:inline-flex p-2.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl cursor-pointer shrink-0 ml-1"
+            className="hidden lg:inline-flex p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer shrink-0 ml-1"
           >
             <LogOut className="w-4 h-4" />
           </button>
@@ -780,115 +803,117 @@ export const AdminPortal: React.FC = () => {
       </div>
 
       {/* Metrics */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center gap-3">
-          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-            <Wallet className="w-5 h-5 sm:w-6 sm:h-6" />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
+          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+            <Wallet className="w-5 h-5" />
           </div>
           <div className="min-w-0">
             <span className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider block truncate">
               Verified Total
             </span>
-            <div className="text-base sm:text-xl font-black text-slate-900 truncate">
+            <div className="text-base sm:text-xl font-black text-slate-900 truncate mt-0.5">
               ₦{totalApprovedAmount.toLocaleString()}
             </div>
           </div>
         </div>
 
-        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center gap-3">
-          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 relative">
-            <Clock className="w-5 h-5 sm:w-6 sm:h-6" />
+        <button
+          type="button"
+          onClick={() => setStatusFilter(statusFilter === 'pending' ? 'all' : 'pending')}
+          className={`text-left bg-white p-4 sm:p-5 rounded-2xl border shadow-2xs flex items-center gap-3.5 transition-all cursor-pointer hover:border-amber-300 ${
+            statusFilter === 'pending'
+              ? 'border-amber-400 ring-2 ring-amber-500/20'
+              : 'border-slate-200/80'
+          }`}
+        >
+          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 relative">
+            <Clock className="w-5 h-5" />
             {pendingCount > 0 && (
-              <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-amber-500 rounded-full animate-ping" />
+              <span className="absolute top-1 right-1 w-2 h-2 bg-amber-500 rounded-full animate-ping" />
             )}
           </div>
           <div className="min-w-0">
             <span className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider block truncate">
               Pending
             </span>
-            <div className="text-base sm:text-xl font-black text-slate-900 truncate">
-              {pendingCount} {pendingCount === 1 ? 'receipt' : 'receipts'}
+            <div className="text-base sm:text-xl font-black text-slate-900 truncate mt-0.5">
+              {pendingCount} <span className="text-xs font-semibold text-slate-500">{pendingCount === 1 ? 'receipt' : 'receipts'}</span>
             </div>
           </div>
-        </div>
+        </button>
 
-                <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center gap-3">
-          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center shrink-0">
-            <Users className="w-5 h-5 sm:w-6 sm:h-6" />
+        <button
+          type="button"
+          onClick={() => setStatusFilter(statusFilter === 'approved' ? 'all' : 'approved')}
+          className={`text-left bg-white p-4 sm:p-5 rounded-2xl border shadow-2xs flex items-center gap-3.5 transition-all cursor-pointer hover:border-emerald-300 ${
+            statusFilter === 'approved'
+              ? 'border-emerald-400 ring-2 ring-emerald-500/20'
+              : 'border-slate-200/80'
+          }`}
+        >
+          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center shrink-0">
+            <Users className="w-5 h-5" />
           </div>
           <div className="min-w-0">
             <span className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider block truncate">
               Approved
             </span>
-            <div className="text-base sm:text-xl font-black text-slate-900 truncate flex items-baseline gap-1">
-              {approvedCount} <span className="text-sm font-semibold text-slate-500">total</span>
+            <div className="text-base sm:text-xl font-black text-slate-900 truncate flex items-baseline gap-1 mt-0.5">
+              {approvedCount} <span className="text-xs font-semibold text-slate-500">total</span>
             </div>
-            {/* Add this sub-text */}
             <div className="text-[11px] font-bold text-emerald-600 mt-0.5 truncate">
               {collectedCount} collected
             </div>
           </div>
-        </div>
+        </button>
 
-        <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center gap-3">
-          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-            <Layers className="w-5 h-5 sm:w-6 sm:h-6" />
+        <button
+          type="button"
+          onClick={() => setShowManageModal(true)}
+          className="text-left bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 hover:border-indigo-300 shadow-2xs flex items-center gap-3.5 transition-all cursor-pointer"
+        >
+          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+            <Layers className="w-5 h-5" />
           </div>
           <div className="min-w-0">
             <span className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider block truncate">
               Active Items
             </span>
-            <div className="text-base sm:text-xl font-black text-slate-900 truncate">
-              {activeCampaignsCount} {activeCampaignsCount === 1 ? 'item' : 'items'}
+            <div className="text-base sm:text-xl font-black text-slate-900 truncate mt-0.5">
+              {activeCampaignsCount} <span className="text-xs font-semibold text-slate-500">{activeCampaignsCount === 1 ? 'item' : 'items'}</span>
             </div>
           </div>
-        </div>
+        </button>
       </div>
 
       {/* Submissions section */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
-        <div className="p-3 sm:p-4 border-b border-slate-100 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5 sm:gap-3 bg-slate-50/50">
-          
-          {/* Campaign Lock Indicator & Switch Button */}
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-bold text-slate-500 shrink-0 uppercase tracking-wider">
-              Item:
-            </span>
-            <div className="flex-1 sm:flex-initial px-3 py-2 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-bold truncate max-w-xs sm:max-w-sm">
-              {campaigns.find(c => c.id === lockedCampaignId)?.title || 'Loading...'}
-            </div>
-            <button
-              onClick={() => {
-                setLockedCampaignId('');
-                setSubmissions([]); // <-- Clear old data
-              }}
-              title="Switch to another payment item"
-              className="px-2.5 py-1.5 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1 shadow-2xs shrink-0"
-            >
-              <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
-              <span className="hidden sm:inline">Switch Item</span>
-            </button>
-          </div>
-
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+        <div className="p-3 sm:p-4 border-b border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-slate-50/50">
           <div className="flex items-center justify-between sm:justify-start gap-1 bg-slate-200/70 p-1 rounded-xl overflow-x-auto">
             {(['all', 'pending', 'approved', 'collected', 'rejected'] as const).map((status) => (
               <button
                 key={status}
                 onClick={() => setStatusFilter(status)}
-                className={`flex-1 sm:flex-initial px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold capitalize transition-all cursor-pointer text-center whitespace-nowrap ${
+                className={`flex-1 sm:flex-initial px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold capitalize transition-all cursor-pointer text-center whitespace-nowrap flex items-center justify-center gap-1.5 ${
                   statusFilter === status
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                {status}
+                <span>{status}</span>
+                {status === 'pending' && pendingCount > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-amber-100 text-amber-800">
+                    {pendingCount}
+                  </span>
+                )}
               </button>
             ))}
           </div>
 
-          <div className="flex items-center gap-2 w-full md:w-auto">
-            <div className="relative flex-1 md:w-64">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-3" />
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="relative flex-1 sm:w-64">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
               <input
                 type="text"
                 value={searchQuery}
@@ -997,21 +1022,17 @@ export const AdminPortal: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-xs text-slate-500">
-                  <span className="truncate max-w-[200px] font-medium text-slate-700">
-                    {sub.campaign?.title || 'Fee'}
-                  </span>
-                  <span className="font-extrabold text-slate-900 shrink-0">
-                    ₦{(sub.campaign?.amount || 0).toLocaleString()}
-                  </span>
+                <div className="flex items-center justify-between text-[11px] text-slate-500">
+                  {sub.phone_number ? (
+                    <div className="flex items-center gap-1">
+                      <Phone className="w-3 h-3 text-emerald-600 shrink-0" />
+                      <span>{sub.phone_number}</span>
+                    </div>
+                  ) : (
+                    <span />
+                  )}
+                  <span>{new Date(sub.created_at).toLocaleDateString('en-GB')}</span>
                 </div>
-
-                {sub.phone_number && (
-                  <div className="text-[11px] text-slate-500 flex items-center gap-1">
-                    <Phone className="w-3 h-3 text-emerald-600 shrink-0" />
-                    <span>{sub.phone_number}</span>
-                  </div>
-                )}
 
                 <div className="flex items-center gap-2 pt-1">
                   <button
@@ -1056,8 +1077,6 @@ export const AdminPortal: React.FC = () => {
                 </th>
                 <th className="py-3 px-4">Student</th>
                 <th className="py-3 px-4">Matric No</th>
-                <th className="py-3 px-4">Payment Item</th>
-                <th className="py-3 px-4">Amount</th>
                 <th className="py-3 px-4">Submitted</th>
                 <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4 text-right">Actions</th>
@@ -1066,13 +1085,13 @@ export const AdminPortal: React.FC = () => {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="text-center py-10 text-slate-400">
+                  <td colSpan={6} className="text-center py-10 text-slate-400">
                     Loading records...
                   </td>
                 </tr>
               ) : filteredSubmissions.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="text-center py-12 text-slate-400">
+                  <td colSpan={6} className="text-center py-12 text-slate-400">
                     No submissions found matching this filter.
                   </td>
                 </tr>
@@ -1100,12 +1119,6 @@ export const AdminPortal: React.FC = () => {
                     </td>
                     <td className="py-3.5 px-4 font-mono font-bold text-emerald-800">
                       {sub.matric_number}
-                    </td>
-                    <td className="py-3.5 px-4 text-slate-700 max-w-xs truncate font-medium">
-                      {sub.campaign?.title || 'Departmental Fee'}
-                    </td>
-                    <td className="py-3.5 px-4 font-bold text-slate-900">
-                      ₦{(sub.campaign?.amount || 0).toLocaleString()}
                     </td>
                     <td className="py-3.5 px-4 text-slate-500">
                       {new Date(sub.created_at).toLocaleDateString('en-GB')}
