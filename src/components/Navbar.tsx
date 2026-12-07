@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLocation } from 'react-router-dom';
 import { ShieldCheck, GraduationCap, Sparkles } from 'lucide-react';
 import { formatClassSlug } from '../lib/utils';
 import { Logo } from '../components/Logo';
@@ -7,10 +8,13 @@ interface NavbarProps {
   currentView: 'student' | 'admin';
   onViewChange: (view: 'student' | 'admin') => void;
   classSlug: string;
+  isSuperAdmin?: boolean;
+  onSuperAdminClick?: () => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ currentView, onViewChange, classSlug }) => {
+export const Navbar: React.FC<NavbarProps> = ({ currentView, onViewChange, classSlug, isSuperAdmin, onSuperAdminClick }) => {
   const classDisplay = formatClassSlug(classSlug);
+  const location = useLocation();
 
   return (
     <header className="sticky top-0 z-40 w-full">
@@ -57,6 +61,19 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onViewChange, class
               <GraduationCap className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 shrink-0" />
               <span>Student<span className="hidden sm:inline"> Portal</span></span>
             </button>
+            {isSuperAdmin && (
+              <button
+                onClick={onSuperAdminClick}
+                className={`px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1 sm:gap-1.5 cursor-pointer ${
+                  location.pathname === '/admin-panel'
+                    ? 'bg-slate-900 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                <span>Super Admin</span>
+              </button>
+            )}
             <button
               onClick={() => onViewChange('admin')}
               className={`px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1 sm:gap-1.5 cursor-pointer ${

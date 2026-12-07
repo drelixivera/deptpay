@@ -1,14 +1,15 @@
 // Triggering deployment
 import { Analytics } from "@vercel/analytics/react"
 import { useState, useEffect, lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation, useNavigate } from 'react-router-dom';
 import { Navbar } from './components/Navbar';
 import { StudentPortal } from './components/StudentPortal';
 import { SplashScreen } from './components/SplashScreen';
-import { isSupabaseConfigured } from './lib/supabase';
+import { isSuperAdminEmail, isSupabaseConfigured, supabase } from './lib/supabase';
 import { formatClassSlug, getClassInfoForMeta } from './lib/utils';
 
 const AdminPortal = lazy(() => import('./components/AdminPortal').then(m => ({ default: m.AdminPortal })));
+const SuperAdminPortal = lazy(() => import('./components/SuperAdminPortal').then(m => ({ default: m.SuperAdminPortal })));
 
 // A wrapper to read the URL parameter for the Student Portal
 const StudentPortalWrapper = () => {
@@ -22,7 +23,9 @@ const AppContent = () => {
   const [currentView, setCurrentView] = useState<'student' | 'admin'>('student');
   const [showSplash, setShowSplash] = useState(true);
   const [splashFade, setSplashFade] = useState(false);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
 
   // Extract the slug from the URL (e.g. "/che-300l" -> "che-300l")
   const pathParts = location.pathname.split('/');
@@ -41,6 +44,23 @@ const AppContent = () => {
   }, []);
 
     // Update document title and standard meta description dynamically
+  useEffect(() => {
+    if (!isSupabaseConfigured) {
+      setIsSuperAdmin(false);
+      return;
+    }
+
+    supabase.auth.getSession().then(({ data }) => {
+      setIsSuperAdmin(isSuperAdminEmail(data.session?.user.email));
+    });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setIsSuperAdmin(isSuperAdminEmail(session?.user.email));
+    });
+
+    return () => authListener.subscription.unsubscribe();
+  }, []);
+
   useEffect(() => {
     const titleString = formatClassSlug(currentSlug);
     const { deptName, level } = getClassInfoForMeta(currentSlug);
@@ -68,7 +88,9 @@ const AppContent = () => {
       <Navbar 
         currentView={currentView} 
         onViewChange={setCurrentView} 
-        classSlug={currentSlug} 
+        classSlug={currentSlug}
+        isSuperAdmin={isSuperAdmin}
+        onSuperAdminClick={() => navigate('/admin-panel')}
       />
 
       {!isSupabaseConfigured && (
@@ -83,7 +105,11 @@ const AppContent = () => {
       )}
 
       <main className="flex-1 pb-16">
-        {currentView === 'student' ? (
+        {location.pathname === '/admin-panel' ? (
+          <Suspense fallback={<div className="min-h-[60vh] flex items-center justify-center"><div className="w-6 h-6 border-2 border-slate-900 border-t-transparent rounded-full animate-spin" /></div>}>
+            <SuperAdminPortal />
+          </Suspense>
+        ) : currentView === 'student' ? (
           <Routes>
             {/* Default route goes to CHE 300L */}
             <Route path="/" element={<Navigate to="/che-300l" replace />} />

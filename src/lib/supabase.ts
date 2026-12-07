@@ -10,6 +10,15 @@ export const isSupabaseConfigured = Boolean(
   !supabaseUrl.includes('placeholder')
 );
 
+const superAdminEmails = (import.meta.env.VITE_SUPER_ADMIN_EMAILS || '')
+  .split(',')
+  .map((email: string) => email.trim().toLowerCase())
+  .filter(Boolean);
+
+export function isSuperAdminEmail(email?: string | null): boolean {
+  return Boolean(email && superAdminEmails.includes(email.trim().toLowerCase()));
+}
+
 // Fallback client to prevent runtime crash when keys are pending setup
 export const supabase = isSupabaseConfigured 
   ? createClient(supabaseUrl, supabaseAnonKey)

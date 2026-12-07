@@ -66,5 +66,6 @@ npm run dev
    ```env
    VITE_SUPABASE_URL=https://your-project.supabase.co
    VITE_SUPABASE_ANON_KEY=your-anon-key
+   VITE_SUPER_ADMIN_EMAILS=admin1@example.com,admin2@example.com
    ```
 4. Restart the Vite server (`npm run dev`).

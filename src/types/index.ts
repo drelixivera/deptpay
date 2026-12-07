@@ -1,13 +1,27 @@
 export interface ClassInfo {
   id: string;
   name: string;
+  slug: string;
   created_at: string;
 }
+
+export type RepApprovalStatus = 'pending' | 'approved' | 'rejected';
 
 export interface Profile {
   id: string;
   class_id: string;
   role: string;
+  full_name?: string;
+  matric_number?: string;
+  phone_number?: string;
+  profile_picture_url?: string;
+  id_card_url?: string;
+  approval_status?: RepApprovalStatus;
+  rejection_reason?: string;
+  created_at?: string;
+  reviewed_at?: string;
+  reviewed_by?: string;
+  class?: ClassInfo;
 }
 
 export interface Campaign {
