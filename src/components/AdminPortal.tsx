@@ -1,80 +1,38 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Users,
-  Clock,
-  CheckCircle,
-  FileSpreadsheet,
-  Plus,
-  Search,
-  Eye,
-  Wallet,
-  LogOut,
-  UserCog,
-  Layers,
-  Phone,
-  RotateCcw,
-  Archive,
-  ArchiveRestore,
-  Trash2,
-  X,
-} from 'lucide-react';
+import { FileSpreadsheet, Plus, LogOut, RotateCcw, Archive, PackageCheck } from 'lucide-react';
 import type { Campaign, Submission, SubmissionStatus, Profile, ClassInfo } from '../types';
-import {
-  getCampaigns,
-  getSubmissions,
-  updateSubmissionStatus,
-  createCampaign,
-  signInRep,
-  signOutRep,
-  getCurrentRep,
-  toggleCampaignStatus,
-  deleteCampaign,
-  getCurrentRepProfile,
-  getClasses,
-  signUpRep,
-} from '../lib/api';
+import { getCurrentRep, getCurrentRepProfile, signOutRep } from '../services/auth';
+import { getClasses } from '../services/classes';
+import { getCampaigns, toggleCampaignStatus, deleteCampaign } from '../services/campaigns';
+import { getSubmissions, updateSubmissionStatus } from '../services/submissions';
 import { exportSubmissionsToPDF } from '../lib/exportPdf';
 import { ReceiptModal } from './ReceiptModal';
 import { DistributionScanner } from './DistributionScanner';
-import { PackageCheck } from 'lucide-react';
-
+import { AdminAuth } from '../features/admin/AdminAuth';
+import { CampaignLockScreen } from '../features/admin/CampaignLockScreen';
+import { CreateCampaignModal } from '../features/admin/CreateCampaignModal';
+import { ManageCampaignsModal } from '../features/admin/ManageCampaignsModal';
+import { AdminStats } from '../features/admin/AdminStats';
+import { SubmissionsTable } from '../features/admin/SubmissionsTable';
+import { AdminToast, type ToastState } from '../features/admin/AdminToast';
 
 export const AdminPortal: React.FC = () => {
   // Auth state
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [authLoading, setAuthLoading] = useState<boolean>(true);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [loginError, setLoginError] = useState('');
-  const [loggingIn, setLoggingIn] = useState(false);
-  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authError, setAuthError] = useState('');
   const [classes, setClasses] = useState<ClassInfo[]>([]);
-  const [signupClassId, setSignupClassId] = useState('');
-  const [signupFullName, setSignupFullName] = useState('');
-  const [signupMatric, setSignupMatric] = useState('');
-  const [signupPhone, setSignupPhone] = useState('');
-  const [signupEmail, setSignupEmail] = useState('');
-  const [signupPassword, setSignupPassword] = useState('');
-  const [signupProfilePicture, setSignupProfilePicture] = useState<File | null>(null);
-  const [signupIdCard, setSignupIdCard] = useState<File | null>(null);
-  const [signupLoading, setSignupLoading] = useState(false);
-  const [signupComplete, setSignupComplete] = useState(false);
-  
-  // Campaign Lock State
-  const [lockedCampaignId, setLockedCampaignId] = useState<string>('');
   const [repProfile, setRepProfile] = useState<Profile | null>(null);
 
-  // Data state
+  // Campaign lock & data state
+  const [lockedCampaignId, setLockedCampaignId] = useState('');
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
-
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Filters
+  // Filters & pagination
   const [statusFilter, setStatusFilter] = useState<'all' | SubmissionStatus | 'collected'>('all');
   const [searchQuery, setSearchQuery] = useState('');
-
-  // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 10;
 
@@ -86,10 +44,10 @@ export const AdminPortal: React.FC = () => {
   const [activeReceipt, setActiveReceipt] = useState<Submission | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showManageModal, setShowManageModal] = useState(false);
-  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
   const [showDistribution, setShowDistribution] = useState(false);
+  const [toast, setToast] = useState<ToastState | null>(null);
 
-  const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
+  const showToast = (message: string, type: ToastState['type'] = 'success') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3000);
   };
@@ -103,9 +61,9 @@ export const AdminPortal: React.FC = () => {
         if (user) {
           const profile = await getCurrentRepProfile();
           if (profile?.approval_status === 'pending') {
-            setLoginError('Your rep account is pending administrator approval.');
+            setAuthError('Your rep account is pending administrator approval.');
           } else if (profile?.approval_status === 'rejected') {
-            setLoginError(profile.rejection_reason || 'Your rep application was rejected.');
+            setAuthError(profile.rejection_reason || 'Your rep application was rejected.');
           } else if (profile?.role === 'rep') {
             setIsAuthenticated(true);
             setRepProfile(profile);
@@ -115,14 +73,29 @@ export const AdminPortal: React.FC = () => {
       .finally(() => setAuthLoading(false));
   }, []);
 
-  // Load campaigns on mount (only if we know the rep's class)
+  // Load campaigns once rep profile is known
   useEffect(() => {
     if (repProfile?.class_id) {
-      getCampaigns(repProfile.class_id) // <-- Pass the class ID
-        .then(setCampaigns)
-        .catch(console.error);
+      getCampaigns(repProfile.class_id).then(setCampaigns).catch(console.error);
     }
   }, [repProfile]);
+
+  const loadData = async () => {
+    if (!repProfile?.class_id) return;
+    setLoading(true);
+    try {
+      const [camps, subs] = await Promise.all([
+        getCampaigns(repProfile.class_id),
+        getSubmissions(lockedCampaignId, repProfile.class_id),
+      ]);
+      setCampaigns(camps);
+      setSubmissions(subs);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // Load data when lockedCampaignId changes
   useEffect(() => {
@@ -138,31 +111,12 @@ export const AdminPortal: React.FC = () => {
     setSelectedIds([]);
   }, [searchQuery, statusFilter, lockedCampaignId]);
 
-      const loadData = async () => {
-    if (!repProfile?.class_id) return; // Guard clause
-    
-    setLoading(true);
-    try {
-            const [camps, subs] = await Promise.all([
-        getCampaigns(repProfile.class_id),
-        getSubmissions(lockedCampaignId, repProfile.class_id), // <-- Pass class ID
-      ]);
-      setCampaigns(camps);
-      setSubmissions(subs);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-    const handleRefresh = async () => {
+  const handleRefresh = async () => {
     setLoading(true);
     try {
       if (!repProfile?.class_id) return;
-
       const [camps, subs] = await Promise.all([
-        getCampaigns(repProfile.class_id), // <-- Add class ID here!
+        getCampaigns(repProfile.class_id),
         getSubmissions(lockedCampaignId, repProfile.class_id),
       ]);
       setCampaigns(camps);
@@ -175,66 +129,17 @@ export const AdminPortal: React.FC = () => {
     }
   };
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoginError('');
-
-    if (!navigator.onLine) {
-      setLoginError('Network error. You are currently offline. Please check your internet connection.');
-      return;
-    }
-
-    setLoggingIn(true);
-    try {
-      await signInRep(email.trim(), password);
-      setIsAuthenticated(true);
-      const profile = await getCurrentRepProfile();
-      setRepProfile(profile);
-    } catch (err: any) {
-      if (err.message === 'Failed to fetch' || err.message?.includes('fetch')) {
-        setLoginError('Network error. Please check your internet connection and try again.');
-      } else {
-        setLoginError(err?.message || 'Invalid email or password.');
-      }
-    } finally {
-      setLoggingIn(false);
-    }
-  };
-
-  const handleSignup = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setLoginError('');
-
-    if (!signupClassId) return setLoginError('Select your class.');
-    if (!signupProfilePicture) return setLoginError('Upload your profile picture.');
-    if (!signupIdCard) return setLoginError('Upload your student ID card.');
-
-    setSignupLoading(true);
-    try {
-      await signUpRep({
-        email: signupEmail.trim(),
-        password: signupPassword,
-        fullName: signupFullName,
-        matricNumber: signupMatric,
-        phoneNumber: signupPhone,
-        classId: signupClassId,
-        profilePicture: signupProfilePicture,
-        idCard: signupIdCard,
-      });
-      setSignupComplete(true);
-      setSignupPassword('');
-    } catch (err: any) {
-      setLoginError(err?.message || 'Could not submit your application.');
-    } finally {
-      setSignupLoading(false);
-    }
+  const handleAuthenticated = async () => {
+    setIsAuthenticated(true);
+    const profile = await getCurrentRepProfile();
+    setRepProfile(profile);
   };
 
   const handleLogout = async () => {
     await signOutRep();
     setIsAuthenticated(false);
     setLockedCampaignId('');
-    setRepProfile(null); // <-- Clear profile
+    setRepProfile(null);
     setSubmissions([]);
     setCampaigns([]);
   };
@@ -243,9 +148,7 @@ export const AdminPortal: React.FC = () => {
     try {
       await updateSubmissionStatus(id, 'approved');
       setSubmissions((prev) =>
-        prev.map((s) =>
-          s.id === id ? { ...s, status: 'approved', reviewed_at: new Date().toISOString() } : s
-        )
+        prev.map((s) => (s.id === id ? { ...s, status: 'approved', reviewed_at: new Date().toISOString() } : s))
       );
       setSelectedIds((prev) => prev.filter((item) => item !== id));
       showToast('Receipt approved & recorded!', 'success');
@@ -299,9 +202,7 @@ export const AdminPortal: React.FC = () => {
     if (succeededIds.length > 0) {
       const succeededSet = new Set(succeededIds);
       setSubmissions((prev) =>
-        prev.map((s) =>
-          succeededSet.has(s.id) ? { ...s, status: 'approved', reviewed_at: reviewedAt } : s
-        )
+        prev.map((s) => (succeededSet.has(s.id) ? { ...s, status: 'approved', reviewed_at: reviewedAt } : s))
       );
     }
 
@@ -317,76 +218,26 @@ export const AdminPortal: React.FC = () => {
     }
   };
 
-  // New campaign form state
-  const [newTitle, setNewTitle] = useState('');
-  const [newCourseCode, setNewCourseCode] = useState('');
-  const [newAmount, setNewAmount] = useState('');
-  const [newBankName, setNewBankName] = useState('OPay');
-  const [newAccountNum, setNewAccountNum] = useState('');
-  const [newAccountName, setNewAccountName] = useState('');
-  const [newDescription, setNewDescription] = useState('');
-  const [isCreatingCampaign, setIsCreatingCampaign] = useState(false);
-
-  const handleCreateCampaign = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTitle || !newAmount || !newAccountNum || !newAccountName || !repProfile) return;
-
-    setIsCreatingCampaign(true);
-    try {
-      const created = await createCampaign({
-        title: newTitle,
-        course_code: newCourseCode || undefined,
-        description: newDescription || undefined,
-        amount: Number(newAmount),
-        bank_name: newBankName,
-        account_number: newAccountNum,
-        account_name: newAccountName,
-        is_active: true,
-        class_id: repProfile.class_id, // <-- Link to the Rep's class!
-      });
-
-      setCampaigns([created, ...campaigns]);
-      setLockedCampaignId(created.id);
-      setShowCreateModal(false);
-      showToast(`Created item: ${created.title}`, 'success');
-      setNewTitle('');
-      setNewCourseCode('');
-      setNewAmount('');
-      setNewAccountNum('');
-      setNewAccountName('');
-      setNewDescription('');
-    } catch {
-      showToast('Failed to create payment item.', 'error');
-    } finally {
-      setIsCreatingCampaign(false);
-    }
-  };
-
-  // Toggle Archive / Active
   const handleToggleCampaign = async (id: string, currentStatus: boolean) => {
     try {
       await toggleCampaignStatus(id, !currentStatus);
-      setCampaigns(campaigns.map(c => c.id === id ? { ...c, is_active: !currentStatus } : c));
+      setCampaigns((prev) => prev.map((c) => (c.id === id ? { ...c, is_active: !currentStatus } : c)));
       showToast(`Campaign ${currentStatus ? 'archived' : 'activated'}!`, 'success');
     } catch {
       showToast('Failed to update campaign.', 'error');
     }
   };
 
-  // Delete Campaign (with heavy warning)
   const handleDeleteCampaign = async (id: string, title: string) => {
-    const confirm = window.confirm(
+    const confirmed = window.confirm(
       `🚨 ARE YOU ABSOLUTELY SURE? 🚨\n\nYou are about to permanently delete "${title}".\n\nThis will also delete EVERY STUDENT RECEIPT attached to this campaign. This action CANNOT be undone. Have you exported your PDF file?\n\nClick OK to permanently delete, or Cancel to go back.`
     );
-    
-    if (!confirm) return;
+    if (!confirmed) return;
 
     try {
       await deleteCampaign(id);
       setCampaigns((prev) => prev.filter((c) => c.id !== id));
-      if (lockedCampaignId === id) {
-        setLockedCampaignId('');
-      }
+      if (lockedCampaignId === id) setLockedCampaignId('');
       setSubmissions((prev) => prev.filter((s) => s.campaign_id !== id));
       showToast('Campaign permanently deleted.', 'info');
     } catch {
@@ -401,14 +252,12 @@ export const AdminPortal: React.FC = () => {
         : campaigns.find((c) => c.id === lockedCampaignId)?.title || 'Departmental_List';
 
     const approved = filteredSubmissions.filter((s) => s.status === 'approved');
-
     if (approved.length === 0) {
       showToast('No approved submissions for this filter. Approve some receipts first.', 'error');
       return;
     }
 
     const result = await exportSubmissionsToPDF(approved, campaignTitle);
-
     if (result.ok) {
       showToast(`Exported ${result.count} approved records to PDF!`, 'success');
     } else {
@@ -420,22 +269,17 @@ export const AdminPortal: React.FC = () => {
   const totalApprovedAmount = submissions
     .filter((s) => s.status === 'approved')
     .reduce((sum, s) => sum + (s.campaign?.amount || 0), 0);
-
   const pendingCount = submissions.filter((s) => s.status === 'pending').length;
   const approvedCount = submissions.filter((s) => s.status === 'approved').length;
-  // calculate how many approved students have actually collected their manual
   const collectedCount = submissions.filter((s) => s.status === 'approved' && s.collected_at !== null).length;
-    const activeCampaignsCount = campaigns.filter((c) => c.is_active && c.class_id === repProfile?.class_id).length;
+  const activeCampaigns = campaigns.filter((c) => c.is_active && c.class_id === repProfile?.class_id);
 
   // Filtering & Pagination
-    const filteredSubmissions = submissions.filter((s) => {
+  const filteredSubmissions = submissions.filter((s) => {
     let matchesStatus = statusFilter === 'all' || s.status === statusFilter;
-    
-    // Special case: If filtering by "collected", check the collected_at field
     if (statusFilter === 'collected') {
-       matchesStatus = s.status === 'approved' && s.collected_at != null;
+      matchesStatus = s.status === 'approved' && s.collected_at != null;
     }
-
     const query = searchQuery.toLowerCase().trim();
     const matchesSearch =
       !query ||
@@ -459,9 +303,7 @@ export const AdminPortal: React.FC = () => {
     selectableOnPage.length > 0 && selectableOnPage.every((s) => selectedIds.includes(s.id));
 
   const toggleSelectOne = (id: string) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
   };
 
   const toggleSelectAllPage = () => {
@@ -475,142 +317,16 @@ export const AdminPortal: React.FC = () => {
     }
   };
 
-  const pendingQueue = filteredSubmissions.filter(
-    (s) => s.status === 'pending' && s.id !== activeReceipt?.id
-  );
+  const pendingQueue = filteredSubmissions.filter((s) => s.status === 'pending' && s.id !== activeReceipt?.id);
 
   const handleNextPending = () => {
     if (!activeReceipt) return;
     const currentIndex = filteredSubmissions.findIndex((s) => s.id === activeReceipt.id);
-    const afterCurrent = filteredSubmissions
-      .slice(currentIndex + 1)
-      .find((s) => s.status === 'pending');
-    const nextPending = afterCurrent || pendingQueue[0] || null;
-    setActiveReceipt(nextPending);
+    const afterCurrent = filteredSubmissions.slice(currentIndex + 1).find((s) => s.status === 'pending');
+    setActiveReceipt(afterCurrent || pendingQueue[0] || null);
   };
 
-  const renderCreateCampaignModal = () => {
-    if (!showCreateModal) return null;
-    return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4">
-        <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full p-4 sm:p-6 border border-slate-100 animate-in zoom-in-95 max-h-[92vh] overflow-y-auto">
-          <h2 className="text-base sm:text-lg font-bold text-slate-900 mb-0.5">
-            Create Payment Collection
-          </h2>
-          <p className="text-xs text-slate-500 mb-3 sm:mb-4">
-            Set up a new study material, textbook, or dues.
-          </p>
-
-          <form onSubmit={handleCreateCampaign} className="space-y-3 text-xs">
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">Item Title *</label>
-              <input
-                type="text"
-                required
-                value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="e.g. CHE 303 Reaction Engineering Manual"
-                className="w-full p-2.5 border border-slate-300 rounded-xl text-base sm:text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Course Code</label>
-                <input
-                  type="text"
-                  value={newCourseCode}
-                  onChange={(e) => setNewCourseCode(e.target.value)}
-                  placeholder="e.g. CHE 303"
-                  className="w-full p-2.5 border border-slate-300 rounded-xl text-base sm:text-xs uppercase font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Amount (NGN) *</label>
-                <input
-                  type="number"
-                  required
-                  value={newAmount}
-                  onChange={(e) => setNewAmount(e.target.value)}
-                  placeholder="e.g. 3500"
-                  className="w-full p-2.5 border border-slate-300 rounded-xl text-base sm:text-xs font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Bank Name *</label>
-                <input
-                  type="text"
-                  required
-                  value={newBankName}
-                  onChange={(e) => setNewBankName(e.target.value)}
-                  placeholder="e.g. OPay / Kuda"
-                  className="w-full p-2.5 border border-slate-300 rounded-xl text-base sm:text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Account Number *</label>
-                <input
-                  type="text"
-                  required
-                  value={newAccountNum}
-                  onChange={(e) => setNewAccountNum(e.target.value)}
-                  placeholder="e.g. 8123456789"
-                  className="w-full p-2.5 border border-slate-300 rounded-xl text-base sm:text-xs font-mono font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">Account Name *</label>
-              <input
-                type="text"
-                required
-                value={newAccountName}
-                onChange={(e) => setNewAccountName(e.target.value)}
-                placeholder="e.g. Adeyemi Daniel (Class Rep)"
-                className="w-full p-2.5 border border-slate-300 rounded-xl text-base sm:text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">Description (Optional)</label>
-              <textarea
-                rows={2}
-                value={newDescription}
-                onChange={(e) => setNewDescription(e.target.value)}
-                placeholder="Instructions for students..."
-                className="w-full p-2.5 border border-slate-300 rounded-xl text-base sm:text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-              />
-            </div>
-
-            <div className="flex gap-2 pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setShowCreateModal(false)}
-                className="w-1/2 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={isCreatingCampaign}
-                className="w-1/2 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs disabled:opacity-50 cursor-pointer"
-              >
-                {isCreatingCampaign ? 'Creating...' : 'Create Item'}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    );
-  };
-
-  // ---------------------------------------------------------------------------
-  // Loading / Login Screens
-  // ---------------------------------------------------------------------------
+  // Auth & Lock Gates
   if (authLoading) {
     return (
       <div className="min-h-[calc(100vh-14rem)] flex items-center justify-center">
@@ -620,175 +336,39 @@ export const AdminPortal: React.FC = () => {
   }
 
   if (isAuthenticated && repProfile?.approval_status === 'pending') {
-    return (
-      <div className="min-h-[calc(100vh-14rem)] flex items-center justify-center px-4 py-10">
-        <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-xl max-w-md w-full text-center">
-          <Clock className="w-10 h-10 mx-auto text-amber-500 mb-4" />
-          <h2 className="text-xl font-black text-slate-900">Application Pending</h2>
-          <p className="text-sm text-slate-500 mt-2">Your account can be used after an administrator approves your profile and student ID.</p>
-          <button onClick={handleLogout} className="mt-6 text-xs font-bold text-slate-500 hover:text-slate-800">Sign out</button>
-        </div>
-      </div>
-    );
+    return <AdminAuth classes={classes} isPendingApproval onAuthenticated={handleAuthenticated} onLogout={handleLogout} />;
   }
 
   if (!isAuthenticated) {
+    return <AdminAuth classes={classes} initialError={authError} onAuthenticated={handleAuthenticated} />;
+  }
+
+  if (!lockedCampaignId) {
     return (
-      <div className="min-h-[calc(100vh-14rem)] flex items-center justify-center px-4 py-8 sm:py-12">
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl text-center max-w-md w-full animate-in zoom-in-95">
-          <div className="w-14 h-14 bg-emerald-100 text-emerald-700 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-xs">
-            <UserCog className="w-7 h-7" />
-          </div>
-          <h2 className="text-xl font-bold text-slate-900">Class Rep Dashboard</h2>
-          <p className="text-xs text-slate-500 mt-1">
-            Sign in with the rep account to manage receipt verifications and class records.
-          </p>
-
-          <div className="mt-5 grid grid-cols-2 p-1 bg-slate-100 rounded-xl">
-            <button type="button" onClick={() => { setAuthMode('login'); setLoginError(''); setSignupComplete(false); }} className={`py-2 rounded-lg text-xs font-bold ${authMode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>Sign In</button>
-            <button type="button" onClick={() => { setAuthMode('signup'); setLoginError(''); }} className={`py-2 rounded-lg text-xs font-bold ${authMode === 'signup' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>Create Account</button>
-          </div>
-
-          {authMode === 'login' ? (
-            <form onSubmit={handleLogin} className="mt-5 space-y-3 text-left">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Email</label>
-                <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="xxxxxxx@example.com" className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Password</label>
-                <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
-              </div>
-              {loginError && <p className="text-xs text-rose-600 font-semibold">{loginError}</p>}
-              <button type="submit" disabled={loggingIn} className="w-full py-3.5 bg-emerald-600 active:bg-emerald-800 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl transition-colors shadow-xs disabled:opacity-50 cursor-pointer">
-                {loggingIn ? 'Signing in...' : 'Sign In'}
-              </button>
-            </form>
-          ) : signupComplete ? (
-            <div className="mt-5 p-5 rounded-2xl bg-emerald-50 border border-emerald-200 text-left">
-              <CheckCircle className="w-7 h-7 text-emerald-600 mb-2" />
-              <h3 className="text-sm font-black text-slate-900">Application submitted</h3>
-              <p className="text-xs text-slate-600 mt-1">An administrator will review your profile and student ID card. You can sign in after approval.</p>
-              <button type="button" onClick={() => { setAuthMode('login'); setSignupComplete(false); }} className="mt-4 text-xs font-bold text-emerald-700">Return to sign in</button>
-            </div>
-          ) : (
-            <form onSubmit={handleSignup} className="mt-5 space-y-3 text-left max-h-[55vh] overflow-y-auto pr-1">
-              <input type="text" required value={signupFullName} onChange={(e) => setSignupFullName(e.target.value)} placeholder="Full name" className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-sm" />
-              <div className="grid grid-cols-2 gap-2">
-                <input type="text" required value={signupMatric} onChange={(e) => setSignupMatric(e.target.value)} placeholder="Matric number" className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono" />
-                <input type="tel" value={signupPhone} onChange={(e) => setSignupPhone(e.target.value)} placeholder="Phone number" className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-sm" />
-              </div>
-              <select required value={signupClassId} onChange={(e) => setSignupClassId(e.target.value)} className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-sm">
-                <option value="" disabled>Select class / department</option>
-                {classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select>
-              <input type="email" required value={signupEmail} onChange={(e) => setSignupEmail(e.target.value)} placeholder="Email address" className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-sm" />
-              <input type="password" required minLength={6} value={signupPassword} onChange={(e) => setSignupPassword(e.target.value)} placeholder="Create password" className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-sm" />
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Profile picture</label>
-                <input type="file" required accept="image/*" onChange={(e) => setSignupProfilePicture(e.target.files?.[0] || null)} className="block w-full text-xs text-slate-500 file:mr-3 file:border-0 file:rounded-lg file:bg-slate-100 file:px-3 file:py-2 file:text-xs file:font-bold" />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Student ID card</label>
-                <input type="file" required accept="image/*,.pdf" onChange={(e) => setSignupIdCard(e.target.files?.[0] || null)} className="block w-full text-xs text-slate-500 file:mr-3 file:border-0 file:rounded-lg file:bg-slate-100 file:px-3 file:py-2 file:text-xs file:font-bold" />
-              </div>
-              {loginError && <p className="text-xs text-rose-600 font-semibold">{loginError}</p>}
-              <button type="submit" disabled={signupLoading} className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl disabled:opacity-50">
-                {signupLoading ? 'Submitting...' : 'Submit for Approval'}
-              </button>
-            </form>
-          )}
-
-          <div className="mt-5 pt-4 border-t border-slate-100 text-[11px] text-slate-400">
-           Authorized reps only
-          </div>
-        </div>
-      </div>
+      <>
+        <CampaignLockScreen
+          activeCampaigns={activeCampaigns}
+          onSelectCampaign={setLockedCampaignId}
+          onCreateClick={() => setShowCreateModal(true)}
+          onLogout={handleLogout}
+        />
+        <CreateCampaignModal
+          isOpen={showCreateModal}
+          classId={repProfile?.class_id}
+          onClose={() => setShowCreateModal(false)}
+          onCreated={(created) => {
+            setCampaigns((prev) => [created, ...prev]);
+            setLockedCampaignId(created.id);
+            setShowCreateModal(false);
+            showToast(`Created item: ${created.title}`, 'success');
+          }}
+          onError={(msg) => showToast(msg, 'error')}
+        />
+        <AdminToast toast={toast} />
+      </>
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Campaign Lock Screen
-  // ---------------------------------------------------------------------------
-  if (isAuthenticated && !lockedCampaignId) {
-        const activeCampaigns = campaigns.filter(c => c.is_active && c.class_id === repProfile?.class_id);
-
-    return (
-      <div className="min-h-[calc(100vh-14rem)] flex items-center justify-center px-4 py-8">
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl text-center max-w-md w-full animate-in zoom-in-95">
-          <div className="w-14 h-14 bg-indigo-100 text-indigo-700 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-xs">
-            <Layers className="w-7 h-7" />
-          </div>
-          <h2 className="text-xl font-bold text-slate-900">Select Your Payment Item</h2>
-          <p className="text-xs text-slate-500 mt-1 mb-6">
-            To prevent mistakes, you can only manage one payment item per session. Choose the course or fee you want to verify.
-          </p>
-
-          {activeCampaigns.length > 0 ? (
-            <select
-              onChange={(e) => {
-                if (e.target.value) setLockedCampaignId(e.target.value);
-              }}
-              className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-slate-800 focus:ring-2 focus:ring-emerald-500 focus:outline-none cursor-pointer"
-              defaultValue=""
-            >
-              <option value="" disabled>Select a payment item...</option>
-              {activeCampaigns.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.course_code ? `[${c.course_code}] ` : ''}{c.title}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-800 mb-2">
-              <p className="font-bold">No active payment items yet.</p>
-              <p className="text-slate-600 mt-1">Create your first collection item below to start receiving student receipts.</p>
-            </div>
-          )}
-
-          <div className="mt-4 space-y-2">
-            <button
-              onClick={() => setShowCreateModal(true)}
-              className="w-full py-2.5 px-4 text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-1.5"
-            >
-              <Plus className="w-4 h-4 shrink-0" />
-              <span>Create New Payment Item</span>
-            </button>
-
-            <button
-              onClick={handleLogout}
-              className="w-full py-2.5 text-xs text-slate-400 hover:text-slate-600 font-bold underline cursor-pointer"
-            >
-              Cancel & Log Out
-            </button>
-          </div>
-        </div>
-
-        {renderCreateCampaignModal()}
-
-        {/* Toast Notification for this screen */}
-        {toast && (
-          <div className="fixed bottom-5 right-4 sm:right-6 z-50 animate-in slide-in-from-bottom-2 fade-in duration-200">
-            <div
-              className={`px-4 py-2.5 rounded-xl shadow-lg border text-xs sm:text-sm font-bold flex items-center gap-2 ${
-                toast.type === 'success'
-                  ? 'bg-slate-900 text-emerald-400 border-emerald-500/40 shadow-emerald-500/10'
-                  : toast.type === 'error'
-                  ? 'bg-rose-900 text-rose-100 border-rose-700'
-                  : 'bg-slate-900 text-slate-100 border-slate-700'
-              }`}
-            >
-              <span>{toast.message}</span>
-            </div>
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Dashboard
-  // ---------------------------------------------------------------------------
   const lockedCampaign = campaigns.find((c) => c.id === lockedCampaignId);
 
   return (
@@ -830,7 +410,6 @@ export const AdminPortal: React.FC = () => {
             </div>
           </div>
 
-          {/* Mobile Log Out */}
           <button
             onClick={handleLogout}
             title="Log Out"
@@ -884,467 +463,64 @@ export const AdminPortal: React.FC = () => {
         </div>
       </div>
 
-      {/* Metrics */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center gap-3.5">
-          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-            <Wallet className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <span className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider block truncate">
-              Verified Total
-            </span>
-            <div className="text-base sm:text-xl font-black text-slate-900 truncate mt-0.5">
-              ₦{totalApprovedAmount.toLocaleString()}
-            </div>
-          </div>
-        </div>
+      <AdminStats
+        totalApprovedAmount={totalApprovedAmount}
+        pendingCount={pendingCount}
+        approvedCount={approvedCount}
+        collectedCount={collectedCount}
+        activeCampaignsCount={activeCampaigns.length}
+        statusFilter={statusFilter}
+        onToggleFilter={(status) => setStatusFilter(statusFilter === status ? 'all' : status)}
+        onManageClick={() => setShowManageModal(true)}
+      />
 
-        <button
-          type="button"
-          onClick={() => setStatusFilter(statusFilter === 'pending' ? 'all' : 'pending')}
-          className={`text-left bg-white p-4 sm:p-5 rounded-2xl border shadow-2xs flex items-center gap-3.5 transition-all cursor-pointer hover:border-amber-300 ${
-            statusFilter === 'pending'
-              ? 'border-amber-400 ring-2 ring-amber-500/20'
-              : 'border-slate-200/80'
-          }`}
-        >
-          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 relative">
-            <Clock className="w-5 h-5" />
-            {pendingCount > 0 && (
-              <span className="absolute top-1 right-1 w-2 h-2 bg-amber-500 rounded-full animate-ping" />
-            )}
-          </div>
-          <div className="min-w-0">
-            <span className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider block truncate">
-              Pending
-            </span>
-            <div className="text-base sm:text-xl font-black text-slate-900 truncate mt-0.5">
-              {pendingCount} <span className="text-xs font-semibold text-slate-500">{pendingCount === 1 ? 'receipt' : 'receipts'}</span>
-            </div>
-          </div>
-        </button>
+      <SubmissionsTable
+        loading={loading}
+        submissions={currentSubmissions}
+        filteredTotal={filteredSubmissions.length}
+        statusFilter={statusFilter}
+        onStatusFilterChange={setStatusFilter}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        pendingCount={pendingCount}
+        selectedIds={selectedIds}
+        isBulkApproving={isBulkApproving}
+        allPageSelected={allPageSelected}
+        selectableCountOnPage={selectableOnPage.length}
+        isApprovable={isApprovable}
+        onToggleSelectOne={toggleSelectOne}
+        onToggleSelectAllPage={toggleSelectAllPage}
+        onClearSelection={() => setSelectedIds([])}
+        onBulkApprove={handleBulkApprove}
+        onRefresh={handleRefresh}
+        onInspect={setActiveReceipt}
+        onApprove={handleApprove}
+        currentPage={currentPage}
+        totalPages={totalPages}
+        itemsPerPage={ITEMS_PER_PAGE}
+        onPageChange={setCurrentPage}
+      />
 
-        <button
-          type="button"
-          onClick={() => setStatusFilter(statusFilter === 'approved' ? 'all' : 'approved')}
-          className={`text-left bg-white p-4 sm:p-5 rounded-2xl border shadow-2xs flex items-center gap-3.5 transition-all cursor-pointer hover:border-emerald-300 ${
-            statusFilter === 'approved'
-              ? 'border-emerald-400 ring-2 ring-emerald-500/20'
-              : 'border-slate-200/80'
-          }`}
-        >
-          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center shrink-0">
-            <Users className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <span className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider block truncate">
-              Approved
-            </span>
-            <div className="text-base sm:text-xl font-black text-slate-900 truncate flex items-baseline gap-1 mt-0.5">
-              {approvedCount} <span className="text-xs font-semibold text-slate-500">total</span>
-            </div>
-            <div className="text-[11px] font-bold text-emerald-600 mt-0.5 truncate">
-              {collectedCount} collected
-            </div>
-          </div>
-        </button>
+      <ManageCampaignsModal
+        isOpen={showManageModal}
+        campaigns={campaigns}
+        onClose={() => setShowManageModal(false)}
+        onToggle={handleToggleCampaign}
+        onDelete={handleDeleteCampaign}
+      />
 
-        <button
-          type="button"
-          onClick={() => setShowManageModal(true)}
-          className="text-left bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 hover:border-indigo-300 shadow-2xs flex items-center gap-3.5 transition-all cursor-pointer"
-        >
-          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-            <Layers className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <span className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider block truncate">
-              Active Items
-            </span>
-            <div className="text-base sm:text-xl font-black text-slate-900 truncate mt-0.5">
-              {activeCampaignsCount} <span className="text-xs font-semibold text-slate-500">{activeCampaignsCount === 1 ? 'item' : 'items'}</span>
-            </div>
-          </div>
-        </button>
-      </div>
-
-      {/* Submissions section */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
-        <div className="p-3 sm:p-4 border-b border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-slate-50/50">
-          <div className="flex items-center justify-between sm:justify-start gap-1 bg-slate-200/70 p-1 rounded-xl overflow-x-auto">
-            {(['all', 'pending', 'approved', 'collected', 'rejected'] as const).map((status) => (
-              <button
-                key={status}
-                onClick={() => setStatusFilter(status)}
-                className={`flex-1 sm:flex-initial px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold capitalize transition-all cursor-pointer text-center whitespace-nowrap flex items-center justify-center gap-1.5 ${
-                  statusFilter === status
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <span>{status}</span>
-                {status === 'pending' && pendingCount > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-amber-100 text-amber-800">
-                    {pendingCount}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <div className="relative flex-1 sm:w-64">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search matric or name..."
-                className="w-full pl-8 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-base sm:text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-              />
-            </div>
-            <button
-              onClick={handleRefresh}
-              title="Refresh submissions"
-              className="p-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 rounded-xl transition-colors cursor-pointer shrink-0 shadow-2xs"
-            >
-              <RotateCcw className={`w-4 h-4 ${loading ? 'animate-spin text-emerald-600' : ''}`} />
-            </button>
-          </div>
-        </div>
-
-        {/* Bulk Action Bar */}
-        {selectedIds.length > 0 && (
-          <div className="px-3 sm:px-4 py-2.5 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between gap-2 animate-in fade-in duration-150">
-            <span className="text-xs font-bold text-emerald-900">
-              {selectedIds.length} {selectedIds.length === 1 ? 'receipt' : 'receipts'} selected
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setSelectedIds([])}
-                disabled={isBulkApproving}
-                className="px-2.5 py-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 bg-white border border-slate-200 rounded-lg cursor-pointer disabled:opacity-50"
-              >
-                Clear
-              </button>
-              <button
-                onClick={handleBulkApprove}
-                disabled={isBulkApproving}
-                className="px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-50"
-              >
-                <CheckCircle className="w-3.5 h-3.5" />
-                <span>{isBulkApproving ? 'Approving...' : `Approve Selected (${selectedIds.length})`}</span>
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Mobile cards */}
-        <div className="block md:hidden divide-y divide-slate-100">
-          {!loading && selectableOnPage.length > 0 && (
-            <div className="px-3.5 py-2 bg-slate-50/70 flex items-center justify-between text-xs">
-              <label className="flex items-center gap-2 font-bold text-slate-600 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={allPageSelected}
-                  onChange={toggleSelectAllPage}
-                  className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
-                />
-                <span>Select all approvable on page ({selectableOnPage.length})</span>
-              </label>
-            </div>
-          )}
-          {loading ? (
-            <div className="text-center py-10 text-slate-400 text-xs">Loading submissions...</div>
-          ) : filteredSubmissions.length === 0 ? (
-            <div className="text-center py-10 text-slate-400 text-xs">
-              No submissions match this filter.
-            </div>
-          ) : (
-            currentSubmissions.map((sub) => (
-              <div key={sub.id} className="p-3.5 hover:bg-slate-50/60 transition-colors space-y-2.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-start gap-2.5 min-w-0">
-                    {isApprovable(sub) && (
-                      <input
-                        type="checkbox"
-                        checked={selectedIds.includes(sub.id)}
-                        onChange={() => toggleSelectOne(sub.id)}
-                        aria-label={`Select ${sub.full_name}`}
-                        className="mt-1 w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer shrink-0"
-                      />
-                    )}
-                    <div className="min-w-0">
-                      <h2 className="font-extrabold text-slate-900 text-sm truncate">{sub.full_name}</h2>
-                      <span className="font-mono font-bold text-xs text-emerald-800">
-                        {sub.matric_number}
-                      </span>
-                    </div>
-                  </div>
-                                    <div className="flex flex-col items-end gap-1 shrink-0">
-                    <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                        sub.status === 'approved'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : sub.status === 'rejected'
-                          ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                          : 'bg-amber-50 text-amber-700 border border-amber-200'
-                      }`}
-                    >
-                      {sub.status}
-                    </span>
-                    
-                    {/* ADD THE COLLECTED BADGE HERE */}
-                    {sub.collected_at && (
-                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200">
-                        Collected
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between text-[11px] text-slate-500">
-                  {sub.phone_number ? (
-                    <div className="flex items-center gap-1">
-                      <Phone className="w-3 h-3 text-emerald-600 shrink-0" />
-                      <span>{sub.phone_number}</span>
-                    </div>
-                  ) : (
-                    <span />
-                  )}
-                  <span>{new Date(sub.created_at).toLocaleDateString('en-GB')}</span>
-                </div>
-
-                <div className="flex items-center gap-2 pt-1">
-                  <button
-                    onClick={() => setActiveReceipt(sub)}
-                    className="flex-1 py-2 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <Eye className="w-3.5 h-3.5 text-slate-500" />
-                    <span>Inspect Receipt</span>
-                  </button>
-
-                  {sub.status !== 'approved' && sub.rejection_reason !== 'Replaced by a new upload from the student.' && (
-                    <button
-                      onClick={() => handleApprove(sub.id)}
-                      className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 active:bg-emerald-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
-                    >
-                      <CheckCircle className="w-3.5 h-3.5" />
-                      <span>Approve</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-
-        {/* Desktop table */}
-        <div className="hidden md:block overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-200 sticky top-0 z-10 shadow-sm">
-              <tr>
-                <th className="py-3 pl-4 pr-2 w-10">
-                  {selectableOnPage.length > 0 && (
-                    <input
-                      type="checkbox"
-                      checked={allPageSelected}
-                      onChange={toggleSelectAllPage}
-                      title="Select all approvable on this page"
-                      aria-label="Select all approvable on this page"
-                      className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
-                    />
-                  )}
-                </th>
-                <th className="py-3 px-4">Student</th>
-                <th className="py-3 px-4">Matric No</th>
-                <th className="py-3 px-4">Submitted</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
-                <tr>
-                  <td colSpan={6} className="text-center py-10 text-slate-400">
-                    Loading records...
-                  </td>
-                </tr>
-              ) : filteredSubmissions.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="text-center py-12 text-slate-400">
-                    No submissions found matching this filter.
-                  </td>
-                </tr>
-              ) : (
-                currentSubmissions.map((sub) => (
-                  <tr key={sub.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="py-3.5 pl-4 pr-2">
-                      {isApprovable(sub) && (
-                        <input
-                          type="checkbox"
-                          checked={selectedIds.includes(sub.id)}
-                          onChange={() => toggleSelectOne(sub.id)}
-                          aria-label={`Select ${sub.full_name}`}
-                          className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
-                        />
-                      )}
-                    </td>
-                    <td className="py-3.5 px-4 font-semibold text-slate-900">
-                      <div>{sub.full_name}</div>
-                      {sub.phone_number && (
-                        <span className="text-[11px] text-slate-400 font-normal">
-                          {sub.phone_number}
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3.5 px-4 font-mono font-bold text-emerald-800">
-                      {sub.matric_number}
-                    </td>
-                    <td className="py-3.5 px-4 text-slate-500">
-                      {new Date(sub.created_at).toLocaleDateString('en-GB')}
-                    </td>
-                                        <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${
-                            sub.status === 'approved'
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : sub.status === 'rejected'
-                              ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                              : 'bg-amber-50 text-amber-700 border border-amber-200'
-                          }`}
-                        >
-                          {sub.status}
-                        </span>
-                        
-                        {/* ADD THE COLLECTED BADGE HERE */}
-                        {sub.collected_at && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200">
-                            <CheckCircle className="w-3 h-3" />
-                            Collected
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4 text-right space-x-1">
-                      <button
-                        onClick={() => setActiveReceipt(sub)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-[11px] transition-colors cursor-pointer"
-                      >
-                        <Eye className="w-3.5 h-3.5 text-slate-500" />
-                        <span>Inspect</span>
-                      </button>
-
-                      {sub.status !== 'approved' && sub.rejection_reason !== 'Replaced by a new upload from the student.' && (
-                        <button
-                          onClick={() => handleApprove(sub.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] transition-colors shadow-2xs cursor-pointer"
-                        >
-                          <CheckCircle className="w-3.5 h-3.5" />
-                          <span>Approve</span>
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Pagination Controls */}
-        {!loading && filteredSubmissions.length > 0 && (
-          <div className="p-3 sm:p-4 border-t border-slate-100 flex items-center justify-between bg-slate-50/50">
-            <span className="text-[11px] sm:text-xs text-slate-500 font-medium">
-              Showing <span className="font-bold text-slate-800">{(currentPage - 1) * ITEMS_PER_PAGE + 1}</span> to{' '}
-              <span className="font-bold text-slate-800">
-                {Math.min(currentPage * ITEMS_PER_PAGE, filteredSubmissions.length)}
-              </span>{' '}
-              of <span className="font-bold text-slate-800">{filteredSubmissions.length}</span>
-            </span>
-            
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
-                className="px-3 py-1.5 text-xs font-bold rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
-              >
-                Previous
-              </button>
-              <span className="text-xs font-bold text-slate-700 px-2">
-                {currentPage} / {totalPages}
-              </span>
-              <button
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                disabled={currentPage === totalPages}
-                className="px-3 py-1.5 text-xs font-bold rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
-              >
-                Next
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Manage Campaigns Modal */}
-      {showManageModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4">
-          <div className="bg-white rounded-2xl shadow-xl max-w-2xl w-full p-4 sm:p-6 border border-slate-100 animate-in zoom-in-95 max-h-[92vh] flex flex-col">
-            <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
-              <div>
-                <h2 className="text-base sm:text-lg font-bold text-slate-900">Manage Payment Items</h2>
-                <p className="text-xs text-slate-500">Archive old items to hide them from students, or permanently delete them.</p>
-              </div>
-              <button onClick={() => setShowManageModal(false)} className="p-2 text-slate-400 hover:text-slate-600 bg-slate-50 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="overflow-y-auto space-y-2 flex-1">
-              {campaigns.length === 0 ? (
-                <div className="text-center py-8 text-slate-400 text-sm">No campaigns created yet.</div>
-              ) : (
-                campaigns.map((c) => (
-                  <div key={c.id} className="p-3 border border-slate-200 rounded-xl flex items-center justify-between gap-3 bg-slate-50/50">
-                    <div className="min-w-0">
-                      <div className="font-bold text-slate-900 text-sm truncate">{c.title}</div>
-                      <div className="text-[11px] text-slate-500">
-                        ₦{c.amount.toLocaleString()} • {c.course_code || 'No Code'}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
-                        c.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'
-                      }`}>
-                        {c.is_active ? 'Active' : 'Archived'}
-                      </span>
-                      <button
-                        onClick={() => handleToggleCampaign(c.id, c.is_active)}
-                        title={c.is_active ? 'Archive (Hide from students)' : 'Activate (Show to students)'}
-                        className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
-                      >
-                        {c.is_active ? <Archive className="w-4 h-4" /> : <ArchiveRestore className="w-4 h-4" />}
-                      </button>
-                      <button
-                        onClick={() => handleDeleteCampaign(c.id, c.title)}
-                        title="Delete permanently"
-                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Create campaign modal */}
-      {renderCreateCampaignModal()}
+      <CreateCampaignModal
+        isOpen={showCreateModal}
+        classId={repProfile?.class_id}
+        onClose={() => setShowCreateModal(false)}
+        onCreated={(created) => {
+          setCampaigns((prev) => [created, ...prev]);
+          setLockedCampaignId(created.id);
+          setShowCreateModal(false);
+          showToast(`Created item: ${created.title}`, 'success');
+        }}
+        onError={(msg) => showToast(msg, 'error')}
+      />
 
       {showDistribution && (
         <DistributionScanner
@@ -1357,7 +533,6 @@ export const AdminPortal: React.FC = () => {
         />
       )}
 
-      {/* Receipt modal */}
       {activeReceipt && (
         <ReceiptModal
           key={activeReceipt.id}
@@ -1370,22 +545,7 @@ export const AdminPortal: React.FC = () => {
         />
       )}
 
-      {/* Toast */}
-      {toast && (
-        <div className="fixed bottom-5 right-4 sm:right-6 z-50 animate-in slide-in-from-bottom-2 fade-in duration-200">
-          <div
-            className={`px-4 py-2.5 rounded-xl shadow-lg border text-xs sm:text-sm font-bold flex items-center gap-2 ${
-              toast.type === 'success'
-                ? 'bg-slate-900 text-emerald-400 border-emerald-500/40 shadow-emerald-500/10'
-                : toast.type === 'error'
-                ? 'bg-rose-900 text-rose-100 border-rose-700'
-                : 'bg-slate-900 text-slate-100 border-slate-700'
-            }`}
-          >
-            <span>{toast.message}</span>
-          </div>
-        </div>
-      )}
+      <AdminToast toast={toast} />
     </div>
   );
 };
