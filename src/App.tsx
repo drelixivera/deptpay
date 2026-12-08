@@ -1,22 +1,15 @@
 // Triggering deployment
 import { Analytics } from "@vercel/analytics/react"
 import { useState, useEffect, lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Navbar } from './components/Navbar';
-import { StudentPortal } from './components/StudentPortal';
 import { SplashScreen } from './components/SplashScreen';
+import { StudentPage } from './pages/StudentPage';
 import { isSuperAdminEmail, isSupabaseConfigured, supabase } from './lib/supabase';
 import { formatClassSlug, getClassInfoForMeta } from './lib/utils';
 
-const AdminPortal = lazy(() => import('./components/AdminPortal').then(m => ({ default: m.AdminPortal })));
-const SuperAdminPortal = lazy(() => import('./components/SuperAdminPortal').then(m => ({ default: m.SuperAdminPortal })));
-
-// A wrapper to read the URL parameter for the Student Portal
-const StudentPortalWrapper = () => {
-  const { classSlug } = useParams();
-  // If no slug is provided, default to 'che-300l'
-  return <StudentPortal classSlug={classSlug || 'che-300l'} />;
-};
+const AdminPage = lazy(() => import('./pages/AdminPage').then(m => ({ default: m.AdminPage })));
+const SuperAdminPage = lazy(() => import('./pages/SuperAdminPage').then(m => ({ default: m.SuperAdminPage })));
 
 // We need a wrapper inside the Router to use useLocation
 const AppContent = () => {
@@ -130,7 +123,7 @@ const AppContent = () => {
                   </div>
                 }
               >
-                <AdminPortal />
+                <AdminPage />
               </Suspense>
             }
           />
@@ -145,12 +138,12 @@ const AppContent = () => {
                   </div>
                 }
               >
-                <SuperAdminPortal />
+                <SuperAdminPage />
               </Suspense>
             }
           />
           {/* Any class slug loads the Student Portal */}
-          <Route path="/:classSlug" element={<StudentPortalWrapper />} />
+          <Route path="/:classSlug" element={<StudentPage />} />
           {/* Fallback for unknown nested paths */}
           <Route path="*" element={<Navigate to="/che-300l" replace />} />
         </Routes>

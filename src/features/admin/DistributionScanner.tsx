@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Html5QrcodeScanner } from 'html5-qrcode';
 import { X, CheckCircle2, AlertTriangle, PackageCheck } from 'lucide-react';
-import type { Submission } from '../types';
-import { markAsCollected } from '../lib/api';
-import { supabase } from '../lib/supabase';
+import type { Submission } from '../../types';
+import { markAsCollected } from '../../services/submissions';
+import { supabase } from '../../lib/supabase';
 
 interface DistributionScannerProps {
   onClose: () => void;

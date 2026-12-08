@@ -7,7 +7,7 @@ import { getCampaigns, toggleCampaignStatus, deleteCampaign } from '../services/
 import { getSubmissions, updateSubmissionStatus } from '../services/submissions';
 import { exportSubmissionsToPDF } from '../lib/exportPdf';
 import { ReceiptModal } from './ReceiptModal';
-import { DistributionScanner } from './DistributionScanner';
+import { DistributionScanner } from '../features/admin/DistributionScanner';
 import { AdminAuth } from '../features/admin/AdminAuth';
 import { CampaignLockScreen } from '../features/admin/CampaignLockScreen';
 import { CreateCampaignModal } from '../features/admin/CreateCampaignModal';
