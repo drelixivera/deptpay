@@ -1,7 +1,7 @@
 // Triggering deployment
 import { Analytics } from "@vercel/analytics/react"
 import { useState, useEffect, lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation } from 'react-router-dom';
 import { Navbar } from './components/Navbar';
 import { StudentPortal } from './components/StudentPortal';
 import { SplashScreen } from './components/SplashScreen';
@@ -20,18 +20,23 @@ const StudentPortalWrapper = () => {
 
 // We need a wrapper inside the Router to use useLocation
 const AppContent = () => {
-  const [currentView, setCurrentView] = useState<'student' | 'admin'>('student');
   const [showSplash, setShowSplash] = useState(true);
   const [splashFade, setSplashFade] = useState(false);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const location = useLocation();
-  const navigate = useNavigate();
+
+  const portalMode: 'student' | 'admin' | 'super-admin' =
+    location.pathname === '/admin-panel'
+      ? 'super-admin'
+      : location.pathname === '/admin'
+        ? 'admin'
+        : 'student';
 
   // Extract the slug from the URL (e.g. "/che-300l" -> "che-300l")
   const pathParts = location.pathname.split('/');
-  const currentSlug = pathParts[1] || 'che-300l';
+  const currentSlug = portalMode === 'student' ? pathParts[1] || 'che-300l' : 'che-300l';
 
-    useEffect(() => {
+  useEffect(() => {
     const timer = setTimeout(() => {
       setSplashFade(true);
       const closeTimer = setTimeout(() => {
@@ -43,7 +48,6 @@ const AppContent = () => {
     return () => clearTimeout(timer);
   }, []);
 
-    // Update document title and standard meta description dynamically
   useEffect(() => {
     if (!isSupabaseConfigured) {
       setIsSuperAdmin(false);
@@ -61,7 +65,17 @@ const AppContent = () => {
     return () => authListener.subscription.unsubscribe();
   }, []);
 
+  // Update document title and standard meta description dynamically
   useEffect(() => {
+    if (portalMode === 'admin') {
+      document.title = 'DeptPay | Class Rep Portal';
+      return;
+    }
+    if (portalMode === 'super-admin') {
+      document.title = 'DeptPay | Super Admin Portal';
+      return;
+    }
+
     const titleString = formatClassSlug(currentSlug);
     const { deptName, level } = getClassInfoForMeta(currentSlug);
     
@@ -78,19 +92,16 @@ const AppContent = () => {
       document.head.appendChild(metaDesc);
     }
     metaDesc.setAttribute('content', description);
-  }, [currentSlug]);
+  }, [currentSlug, portalMode]);
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-900 selection:bg-emerald-500 selection:text-white">
-      {showSplash && <SplashScreen fadeOut={splashFade} classSlug={currentSlug} />}
+      {showSplash && portalMode === 'student' && <SplashScreen fadeOut={splashFade} classSlug={currentSlug} />}
 
-      {/* Pass the slug to the Navbar */}
-      <Navbar 
-        currentView={currentView} 
-        onViewChange={setCurrentView} 
+      <Navbar
         classSlug={currentSlug}
+        portalMode={portalMode}
         isSuperAdmin={isSuperAdmin}
-        onSuperAdminClick={() => navigate('/admin-panel')}
       />
 
       {!isSupabaseConfigured && (
@@ -105,26 +116,44 @@ const AppContent = () => {
       )}
 
       <main className="flex-1 pb-16">
-        {location.pathname === '/admin-panel' ? (
-          <Suspense fallback={<div className="min-h-[60vh] flex items-center justify-center"><div className="w-6 h-6 border-2 border-slate-900 border-t-transparent rounded-full animate-spin" /></div>}>
-            <SuperAdminPortal />
-          </Suspense>
-        ) : currentView === 'student' ? (
-          <Routes>
-            {/* Default route goes to CHE 300L */}
-            <Route path="/" element={<Navigate to="/che-300l" replace />} />
-            {/* Any class slug loads the Student Portal */}
-            <Route path="/:classSlug" element={<StudentPortalWrapper />} />
-          </Routes>
-        ) : (
-          <Suspense fallback={
-            <div className="min-h-[60vh] flex items-center justify-center text-xs text-slate-400">
-              <div className="w-6 h-6 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin"></div>
-            </div>
-          }>
-            <AdminPortal />
-          </Suspense>
-        )}
+        <Routes>
+          {/* Default route goes to CHE 300L */}
+          <Route path="/" element={<Navigate to="/che-300l" replace />} />
+          {/* Dedicated Class Rep / Admin route */}
+          <Route
+            path="/admin"
+            element={
+              <Suspense
+                fallback={
+                  <div className="min-h-[60vh] flex items-center justify-center text-xs text-slate-400">
+                    <div className="w-6 h-6 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin"></div>
+                  </div>
+                }
+              >
+                <AdminPortal />
+              </Suspense>
+            }
+          />
+          {/* Dedicated Super Admin route */}
+          <Route
+            path="/admin-panel"
+            element={
+              <Suspense
+                fallback={
+                  <div className="min-h-[60vh] flex items-center justify-center">
+                    <div className="w-6 h-6 border-2 border-slate-900 border-t-transparent rounded-full animate-spin" />
+                  </div>
+                }
+              >
+                <SuperAdminPortal />
+              </Suspense>
+            }
+          />
+          {/* Any class slug loads the Student Portal */}
+          <Route path="/:classSlug" element={<StudentPortalWrapper />} />
+          {/* Fallback for unknown nested paths */}
+          <Route path="*" element={<Navigate to="/che-300l" replace />} />
+        </Routes>
       </main>
 
       <footer className="border-t border-slate-200 bg-white py-6 sm:py-8 text-xs text-slate-500">
