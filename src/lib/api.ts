@@ -145,6 +145,31 @@ export async function createCampaign(
   return data;
 }
 
+export async function updateCampaign(
+  id: string,
+  updates: Partial<Pick<Campaign,
+    'title' | 'course_code' | 'description' | 'amount' |
+    'bank_name' | 'account_number' | 'account_name'
+  >>
+): Promise<Campaign> {
+  if (!isSupabaseConfigured) {
+    const list = getLocalCampaigns();
+    const updated = list.map(c => (c.id === id ? { ...c, ...updates } : c));
+    saveLocalCampaigns(updated);
+    return updated.find(c => c.id === id)!;
+  }
+
+  const { data, error } = await supabase
+    .from('campaigns')
+    .update(updates)
+    .eq('id', id)
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
 export async function toggleCampaignStatus(id: string, is_active: boolean): Promise<void> {
   if (!isSupabaseConfigured) {
     const list = getLocalCampaigns().map(c => (c.id === id ? { ...c, is_active } : c));

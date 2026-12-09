@@ -17,6 +17,7 @@ import {
   ArchiveRestore,
   Trash2,
   X,
+  Pencil, // <-- NEW
 } from 'lucide-react';
 import type { Campaign, Submission, SubmissionStatus, Profile } from '../types';
 import {
@@ -24,6 +25,7 @@ import {
   getSubmissions,
   updateSubmissionStatus,
   createCampaign,
+  updateCampaign, // <-- NEW
   signInRep,
   signOutRep,
   getCurrentRep,
@@ -75,6 +77,20 @@ export const AdminPortal: React.FC = () => {
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
   const [showDistribution, setShowDistribution] = useState(false);
 
+  // ---------------------------------------------------------------------------
+  // NEW: Edit campaign state
+  // ---------------------------------------------------------------------------
+  const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null);
+  const [editForm, setEditForm] = useState({
+    title: '',
+    course_code: '',
+    amount: '',
+    bank_name: '',
+    account_number: '',
+    account_name: '',
+  });
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+
   const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3000);
@@ -116,12 +132,12 @@ export const AdminPortal: React.FC = () => {
     setSelectedIds([]);
   }, [searchQuery, statusFilter, lockedCampaignId]);
 
-      const loadData = async () => {
+  const loadData = async () => {
     if (!repProfile?.class_id) return; // Guard clause
     
     setLoading(true);
     try {
-            const [camps, subs] = await Promise.all([
+      const [camps, subs] = await Promise.all([
         getCampaigns(repProfile.class_id),
         getSubmissions(lockedCampaignId, repProfile.class_id), // <-- Pass class ID
       ]);
@@ -134,7 +150,7 @@ export const AdminPortal: React.FC = () => {
     }
   };
 
-    const handleRefresh = async () => {
+  const handleRefresh = async () => {
     setLoading(true);
     try {
       if (!repProfile?.class_id) return;
@@ -311,6 +327,55 @@ export const AdminPortal: React.FC = () => {
     }
   };
 
+  // ---------------------------------------------------------------------------
+  // NEW: Edit campaign handlers
+  // ---------------------------------------------------------------------------
+  const openEdit = (c: Campaign) => {
+    setEditingCampaign(c);
+    setEditForm({
+      title: c.title,
+      course_code: c.course_code || '',
+      amount: String(c.amount),
+      bank_name: c.bank_name,
+      account_number: c.account_number,
+      account_name: c.account_name,
+    });
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCampaign) return;
+
+    const amountNum = Number(editForm.amount);
+    if (!Number.isFinite(amountNum) || amountNum <= 0) {
+      showToast('Enter a valid amount.', 'error');
+      return;
+    }
+
+    setIsSavingEdit(true);
+    try {
+      const updated = await updateCampaign(editingCampaign.id, {
+        title: editForm.title.trim(),
+        course_code: editForm.course_code.trim() || undefined,
+        amount: amountNum,
+        bank_name: editForm.bank_name.trim(),
+        account_number: editForm.account_number.trim(),
+        account_name: editForm.account_name.trim(),
+      });
+
+      setCampaigns((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+      setSubmissions((prev) =>
+        prev.map((s) => (s.campaign_id === updated.id ? { ...s, campaign: updated } : s))
+      );
+      setEditingCampaign(null);
+      showToast('Payment item updated!', 'success');
+    } catch {
+      showToast('Failed to update payment item.', 'error');
+    } finally {
+      setIsSavingEdit(false);
+    }
+  };
+
   // Toggle Archive / Active
   const handleToggleCampaign = async (id: string, currentStatus: boolean) => {
     try {
@@ -374,10 +439,10 @@ export const AdminPortal: React.FC = () => {
   const approvedCount = submissions.filter((s) => s.status === 'approved').length;
   // calculate how many approved students have actually collected their manual
   const collectedCount = submissions.filter((s) => s.status === 'approved' && s.collected_at !== null).length;
-    const activeCampaignsCount = campaigns.filter((c) => c.is_active && c.class_id === repProfile?.class_id).length;
+  const activeCampaignsCount = campaigns.filter((c) => c.is_active && c.class_id === repProfile?.class_id).length;
 
   // Filtering & Pagination
-    const filteredSubmissions = submissions.filter((s) => {
+  const filteredSubmissions = submissions.filter((s) => {
     let matchesStatus = statusFilter === 'all' || s.status === statusFilter;
     
     // Special case: If filtering by "collected", check the collected_at field
@@ -558,6 +623,113 @@ export const AdminPortal: React.FC = () => {
   };
 
   // ---------------------------------------------------------------------------
+  // NEW: Edit campaign modal
+  // ---------------------------------------------------------------------------
+  const renderEditCampaignModal = () => {
+    if (!editingCampaign) return null;
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4">
+        <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full p-4 sm:p-6 border border-slate-100 animate-in zoom-in-95 max-h-[92vh] overflow-y-auto">
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 mb-0.5">Edit Payment Item</h2>
+          <p className="text-xs text-slate-500 mb-3 sm:mb-4">
+            Changes show to students as soon as they load the page.
+          </p>
+
+          <form onSubmit={handleSaveEdit} className="space-y-3 text-xs">
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Item Title *</label>
+              <input
+                type="text"
+                required
+                value={editForm.title}
+                onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+                className="w-full p-2.5 border border-slate-300 rounded-xl text-base sm:text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Course Code</label>
+                <input
+                  type="text"
+                  value={editForm.course_code}
+                  onChange={(e) => setEditForm({ ...editForm, course_code: e.target.value })}
+                  className="w-full p-2.5 border border-slate-300 rounded-xl text-base sm:text-xs uppercase font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Amount (NGN) *</label>
+                <input
+                  type="number"
+                  required
+                  value={editForm.amount}
+                  onChange={(e) => setEditForm({ ...editForm, amount: e.target.value })}
+                  className="w-full p-2.5 border border-slate-300 rounded-xl text-base sm:text-xs font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Bank Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.bank_name}
+                  onChange={(e) => setEditForm({ ...editForm, bank_name: e.target.value })}
+                  className="w-full p-2.5 border border-slate-300 rounded-xl text-base sm:text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Account Number *</label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.account_number}
+                  onChange={(e) => setEditForm({ ...editForm, account_number: e.target.value })}
+                  className="w-full p-2.5 border border-slate-300 rounded-xl text-base sm:text-xs font-mono font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Account Name *</label>
+              <input
+                type="text"
+                required
+                value={editForm.account_name}
+                onChange={(e) => setEditForm({ ...editForm, account_name: e.target.value })}
+                className="w-full p-2.5 border border-slate-300 rounded-xl text-base sm:text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-800">
+              Students who already paid to the old account keep their receipts. Tell the class about the change.
+            </div>
+
+            <div className="flex gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setEditingCampaign(null)}
+                className="w-1/2 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSavingEdit}
+                className="w-1/2 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs disabled:opacity-50 cursor-pointer"
+              >
+                {isSavingEdit ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  };
+
+  // ---------------------------------------------------------------------------
   // Loading / Login Screens
   // ---------------------------------------------------------------------------
   if (authLoading) {
@@ -629,7 +801,7 @@ export const AdminPortal: React.FC = () => {
   // Campaign Lock Screen
   // ---------------------------------------------------------------------------
   if (isAuthenticated && !lockedCampaignId) {
-        const activeCampaigns = campaigns.filter(c => c.is_active && c.class_id === repProfile?.class_id);
+    const activeCampaigns = campaigns.filter(c => c.is_active && c.class_id === repProfile?.class_id);
 
     return (
       <div className="min-h-[calc(100vh-14rem)] flex items-center justify-center px-4 py-8">
@@ -745,6 +917,17 @@ export const AdminPortal: React.FC = () => {
                 <RotateCcw className="w-3 h-3" />
                 <span>Switch</span>
               </button>
+              {/* NEW: quick edit button for the active item */}
+              {lockedCampaign && (
+                <button
+                  onClick={() => openEdit(lockedCampaign)}
+                  title="Edit bank details and item info"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-50 hover:bg-indigo-50 border border-slate-200 text-slate-600 hover:text-indigo-700 rounded-lg text-[11px] font-bold transition-colors cursor-pointer shrink-0"
+                >
+                  <Pencil className="w-3 h-3" />
+                  <span>Edit</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -1000,7 +1183,7 @@ export const AdminPortal: React.FC = () => {
                       </span>
                     </div>
                   </div>
-                                    <div className="flex flex-col items-end gap-1 shrink-0">
+                  <div className="flex flex-col items-end gap-1 shrink-0">
                     <span
                       className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
                         sub.status === 'approved'
@@ -1013,7 +1196,6 @@ export const AdminPortal: React.FC = () => {
                       {sub.status}
                     </span>
                     
-                    {/* ADD THE COLLECTED BADGE HERE */}
                     {sub.collected_at && (
                       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200">
                         Collected
@@ -1123,7 +1305,7 @@ export const AdminPortal: React.FC = () => {
                     <td className="py-3.5 px-4 text-slate-500">
                       {new Date(sub.created_at).toLocaleDateString('en-GB')}
                     </td>
-                                        <td className="py-3.5 px-4">
+                    <td className="py-3.5 px-4">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span
                           className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${
@@ -1137,7 +1319,6 @@ export const AdminPortal: React.FC = () => {
                           {sub.status}
                         </span>
                         
-                        {/* ADD THE COLLECTED BADGE HERE */}
                         {sub.collected_at && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200">
                             <CheckCircle className="w-3 h-3" />
@@ -1213,7 +1394,7 @@ export const AdminPortal: React.FC = () => {
             <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
               <div>
                 <h2 className="text-base sm:text-lg font-bold text-slate-900">Manage Payment Items</h2>
-                <p className="text-xs text-slate-500">Archive old items to hide them from students, or permanently delete them.</p>
+                <p className="text-xs text-slate-500">Edit details, archive old items to hide them from students, or permanently delete them.</p>
               </div>
               <button onClick={() => setShowManageModal(false)} className="p-2 text-slate-400 hover:text-slate-600 bg-slate-50 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer">
                 <X className="w-5 h-5" />
@@ -1238,6 +1419,14 @@ export const AdminPortal: React.FC = () => {
                       }`}>
                         {c.is_active ? 'Active' : 'Archived'}
                       </span>
+                      {/* NEW: Edit button */}
+                      <button
+                        onClick={() => { setShowManageModal(false); openEdit(c); }}
+                        title="Edit details"
+                        className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
                       <button
                         onClick={() => handleToggleCampaign(c.id, c.is_active)}
                         title={c.is_active ? 'Archive (Hide from students)' : 'Activate (Show to students)'}
@@ -1263,6 +1452,9 @@ export const AdminPortal: React.FC = () => {
 
       {/* Create campaign modal */}
       {renderCreateCampaignModal()}
+
+      {/* NEW: Edit campaign modal */}
+      {renderEditCampaignModal()}
 
       {showDistribution && (
         <DistributionScanner
