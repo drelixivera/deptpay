@@ -20,6 +20,8 @@ import { supabase } from '../lib/supabase';
 import { getDepartmentName } from '../lib/utils';
 import { InstallPWA } from './InstallPWA';
 import { QRCodeSVG } from 'qrcode.react';
+import { Toast } from './ui/Toast';
+import { useToast } from '../hooks/useToast';
 import { QrCode, X } from 'lucide-react'; 
 
 interface StudentPortalProps {
@@ -87,12 +89,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
     return null;
   });
 
-  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
-
-  const showToast = (message: string, type: 'success' | 'error' = 'success') => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 3000);
-  };
+  const { toast, showToast } = useToast();
 
   // Fetch class_id from slug, then load campaigns
   useEffect(() => {
@@ -699,15 +696,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
       )}
 
       {/* Toast Notification */}
-      {toast && (
-        <div className="fixed bottom-5 right-4 sm:right-6 z-50 animate-in slide-in-from-bottom-2 fade-in duration-200">
-          <div className={`px-4 py-2.5 rounded-xl shadow-lg border text-xs sm:text-sm font-bold flex items-center gap-2 ${
-            toast.type === 'success' ? 'bg-slate-900 text-emerald-400 border-emerald-500/40' : 'bg-rose-900 text-rose-100 border-rose-700'
-          }`}>
-            <span>{toast.message}</span>
-          </div>
-        </div>
-      )}
+      <Toast toast={toast} />
     </div>
   );
 };
