@@ -38,6 +38,7 @@ import { ReceiptModal } from './ReceiptModal';
 import { DistributionScanner } from './DistributionScanner';
 import { Toast } from './ui/Toast';
 import { useToast } from '../hooks/useToast';
+import { StatusBadge } from './ui/StatusBadge';
 import { PackageCheck } from 'lucide-react';
 
 
@@ -1167,17 +1168,7 @@ export const AdminPortal: React.FC = () => {
                     </div>
                   </div>
                   <div className="flex flex-col items-end gap-1 shrink-0">
-                    <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                        sub.status === 'approved'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : sub.status === 'rejected'
-                          ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                          : 'bg-amber-50 text-amber-700 border border-amber-200'
-                      }`}
-                    >
-                      {sub.status}
-                    </span>
+                    <StatusBadge status={sub.status} size="sm" />
                     
                     {sub.collected_at && (
                       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200">
@@ -1290,17 +1281,7 @@ export const AdminPortal: React.FC = () => {
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${
-                            sub.status === 'approved'
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : sub.status === 'rejected'
-                              ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                              : 'bg-amber-50 text-amber-700 border border-amber-200'
-                          }`}
-                        >
-                          {sub.status}
-                        </span>
+                        <StatusBadge status={sub.status} size="md" />
                         
                         {sub.collected_at && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200">
