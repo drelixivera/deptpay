@@ -86,14 +86,6 @@ export const AdminPortal: React.FC = () => {
   // NEW: Edit campaign state
   // ---------------------------------------------------------------------------
   const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null);
-  const [editForm, setEditForm] = useState({
-    title: '',
-    course_code: '',
-    amount: '',
-    bank_name: '',
-    account_number: '',
-    account_name: '',
-  });
   const [isSavingEdit, setIsSavingEdit] = useState(false);
 
   // On mount: check session and get profile
@@ -316,23 +308,12 @@ export const AdminPortal: React.FC = () => {
   // ---------------------------------------------------------------------------
   // NEW: Edit campaign handlers
   // ---------------------------------------------------------------------------
-  const openEdit = (c: Campaign) => {
-    setEditingCampaign(c);
-    setEditForm({
-      title: c.title,
-      course_code: c.course_code || '',
-      amount: String(c.amount),
-      bank_name: c.bank_name,
-      account_number: c.account_number,
-      account_name: c.account_name,
-    });
-  };
+  const openEdit = (c: Campaign) => setEditingCampaign(c);
 
-  const handleSaveEdit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveEdit = async (values: CampaignFormValues) => {
     if (!editingCampaign) return;
 
-    const amountNum = Number(editForm.amount);
+    const amountNum = Number(values.amount);
     if (!Number.isFinite(amountNum) || amountNum <= 0) {
       showToast('Enter a valid amount.', 'error');
       return;
@@ -341,12 +322,13 @@ export const AdminPortal: React.FC = () => {
     setIsSavingEdit(true);
     try {
       const updated = await updateCampaign(editingCampaign.id, {
-        title: editForm.title.trim(),
-        course_code: editForm.course_code.trim() || undefined,
+        title: values.title.trim(),
+        course_code: values.course_code.trim(),
+        description: values.description.trim(),
         amount: amountNum,
-        bank_name: editForm.bank_name.trim(),
-        account_number: editForm.account_number.trim(),
-        account_name: editForm.account_name.trim(),
+        bank_name: values.bank_name.trim(),
+        account_number: values.account_number.trim(),
+        account_name: values.account_name.trim(),
       });
 
       setCampaigns((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
@@ -487,113 +469,6 @@ export const AdminPortal: React.FC = () => {
       .find((s) => s.status === 'pending');
     const nextPending = afterCurrent || pendingQueue[0] || null;
     setActiveReceipt(nextPending);
-  };
-
-  // ---------------------------------------------------------------------------
-  // NEW: Edit campaign modal
-  // ---------------------------------------------------------------------------
-  const renderEditCampaignModal = () => {
-    if (!editingCampaign) return null;
-    return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4">
-        <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full p-4 sm:p-6 border border-slate-100 animate-in zoom-in-95 max-h-[92vh] overflow-y-auto">
-          <h2 className="text-base sm:text-lg font-bold text-slate-900 mb-0.5">Edit Payment Item</h2>
-          <p className="text-xs text-slate-500 mb-3 sm:mb-4">
-            Changes show to students as soon as they load the page.
-          </p>
-
-          <form onSubmit={handleSaveEdit} className="space-y-3 text-xs">
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">Item Title *</label>
-              <input
-                type="text"
-                required
-                value={editForm.title}
-                onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
-                className="w-full p-2.5 border border-slate-300 rounded-xl text-base sm:text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Course Code</label>
-                <input
-                  type="text"
-                  value={editForm.course_code}
-                  onChange={(e) => setEditForm({ ...editForm, course_code: e.target.value })}
-                  className="w-full p-2.5 border border-slate-300 rounded-xl text-base sm:text-xs uppercase font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Amount (NGN) *</label>
-                <input
-                  type="number"
-                  required
-                  value={editForm.amount}
-                  onChange={(e) => setEditForm({ ...editForm, amount: e.target.value })}
-                  className="w-full p-2.5 border border-slate-300 rounded-xl text-base sm:text-xs font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Bank Name *</label>
-                <input
-                  type="text"
-                  required
-                  value={editForm.bank_name}
-                  onChange={(e) => setEditForm({ ...editForm, bank_name: e.target.value })}
-                  className="w-full p-2.5 border border-slate-300 rounded-xl text-base sm:text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Account Number *</label>
-                <input
-                  type="text"
-                  required
-                  value={editForm.account_number}
-                  onChange={(e) => setEditForm({ ...editForm, account_number: e.target.value })}
-                  className="w-full p-2.5 border border-slate-300 rounded-xl text-base sm:text-xs font-mono font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">Account Name *</label>
-              <input
-                type="text"
-                required
-                value={editForm.account_name}
-                onChange={(e) => setEditForm({ ...editForm, account_name: e.target.value })}
-                className="w-full p-2.5 border border-slate-300 rounded-xl text-base sm:text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-              />
-            </div>
-
-            <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-800">
-              Students who already paid to the old account keep their receipts. Tell the class about the change.
-            </div>
-
-            <div className="flex gap-2 pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setEditingCampaign(null)}
-                className="w-1/2 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={isSavingEdit}
-                className="w-1/2 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs disabled:opacity-50 cursor-pointer"
-              >
-                {isSavingEdit ? 'Saving...' : 'Save Changes'}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    );
   };
 
   // ---------------------------------------------------------------------------
@@ -1301,7 +1176,15 @@ export const AdminPortal: React.FC = () => {
       )}
 
       {/* NEW: Edit campaign modal */}
-      {renderEditCampaignModal()}
+      {editingCampaign && (
+      <CampaignFormModal
+        mode="edit"
+        campaign={editingCampaign}
+        isSaving={isSavingEdit}
+        onSubmit={handleSaveEdit}
+        onClose={() => setEditingCampaign(null)}
+  />
+)}
 
       {showDistribution && (
         <DistributionScanner
