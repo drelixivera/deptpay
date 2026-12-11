@@ -9,7 +9,6 @@ import {
   Eye,
   Wallet,
   LogOut,
-  UserCog,
   Layers,
   Phone,
   RotateCcw,
@@ -38,6 +37,7 @@ import { useToast } from '../hooks/useToast';
 import { StatusBadge } from './ui/StatusBadge';
 import { CampaignFormModal } from './CampaignFormModal';
 import { ManageCampaignsModal } from './ManageCampaignsModal';
+import { LoginScreen } from './LoginScreen';
 import type { CampaignFormValues } from './CampaignFormModal';
 import { PackageCheck } from 'lucide-react';
 
@@ -46,10 +46,6 @@ export const AdminPortal: React.FC = () => {
   // Auth state
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [authLoading, setAuthLoading] = useState<boolean>(true);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [loginError, setLoginError] = useState('');
-  const [loggingIn, setLoggingIn] = useState(false);
   
   // Campaign Lock State
   const [lockedCampaignId, setLockedCampaignId] = useState<string>('');
@@ -159,30 +155,11 @@ export const AdminPortal: React.FC = () => {
     }
   };
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoginError('');
-
-    if (!navigator.onLine) {
-      setLoginError('Network error. You are currently offline. Please check your internet connection.');
-      return;
-    }
-
-    setLoggingIn(true);
-    try {
-      await signInRep(email.trim(), password);
-      setIsAuthenticated(true);
-      const profile = await getCurrentRepProfile();
-      setRepProfile(profile);
-    } catch (err: any) {
-      if (err.message === 'Failed to fetch' || err.message?.includes('fetch')) {
-        setLoginError('Network error. Please check your internet connection and try again.');
-      } else {
-        setLoginError(err?.message || 'Invalid email or password.');
-      }
-    } finally {
-      setLoggingIn(false);
-    }
+  const handleLogin = async (email: string, password: string) => {
+    await signInRep(email, password);
+    setIsAuthenticated(true);
+    const profile = await getCurrentRepProfile();
+    setRepProfile(profile);
   };
 
   const handleLogout = async () => {
@@ -480,61 +457,8 @@ export const AdminPortal: React.FC = () => {
     );
   }
 
-  if (!isAuthenticated) {
-    return (
-      <div className="min-h-[calc(100vh-14rem)] flex items-center justify-center px-4 py-8 sm:py-12">
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl text-center max-w-md w-full animate-in zoom-in-95">
-          <div className="w-14 h-14 bg-emerald-100 text-emerald-700 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-xs">
-            <UserCog className="w-7 h-7" />
-          </div>
-          <h2 className="text-xl font-bold text-slate-900">Class Rep Dashboard</h2>
-          <p className="text-xs text-slate-500 mt-1">
-            Sign in with the rep account to manage receipt verifications and class records.
-          </p>
-
-          <form onSubmit={handleLogin} className="mt-6 space-y-3 text-left">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Email</label>
-              <input
-                type="email"
-                required
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="xxxxxxx@example.com"
-                className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Password</label>
-              <input
-                type="password"
-                required
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-              />
-            </div>
-
-            {loginError && <p className="text-xs text-rose-600 font-semibold">{loginError}</p>}
-
-            <button
-              type="submit"
-              disabled={loggingIn}
-              className="w-full py-3.5 bg-emerald-600 active:bg-emerald-800 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
-            >
-              {loggingIn ? 'Signing in...' : 'Sign In'}
-            </button>
-          </form>
-
-          <div className="mt-5 pt-4 border-t border-slate-100 text-[11px] text-slate-400">
-           Authorized reps only
-          </div>
-        </div>
-      </div>
-    );
+   if (!isAuthenticated) {
+    return <LoginScreen onLogin={handleLogin} />;
   }
 
   // ---------------------------------------------------------------------------
