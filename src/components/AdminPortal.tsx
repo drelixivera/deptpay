@@ -1,17 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import type { Campaign, Submission, SubmissionStatus, Profile } from '../types';
+import type { Campaign, Submission, SubmissionStatus } from '../types';
 import {
   getCampaigns,
   getSubmissions,
   updateSubmissionStatus,
   createCampaign,
-  updateCampaign, // <-- NEW
-  signInRep,
-  signOutRep,
-  getCurrentRep,
+  updateCampaign,
   toggleCampaignStatus,
   deleteCampaign,
-  getCurrentRepProfile,
 } from '../lib/api';
 import { exportSubmissionsToPDF } from '../lib/exportPdf';
 import { ReceiptModal } from './ReceiptModal';
@@ -21,6 +17,7 @@ import { useToast } from '../hooks/useToast';
 import { CampaignFormModal } from './CampaignFormModal';
 import { ManageCampaignsModal } from './ManageCampaignsModal';
 import { LoginScreen } from './LoginScreen';
+import { useAdminAuth } from '../hooks/useAdminAuth';
 import { CampaignPicker } from './CampaignPicker';
 import { MetricsGrid } from './MetricsGrid';
 import { SubmissionsToolbar } from './SubmissionsToolbar';
@@ -34,12 +31,10 @@ import type { CampaignFormValues } from './CampaignFormModal';
 
 export const AdminPortal: React.FC = () => {
   // Auth state
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [authLoading, setAuthLoading] = useState<boolean>(true);
+   const { isAuthenticated, authLoading, repProfile, login: handleLogin, logout } = useAdminAuth();
   
   // Campaign Lock State
   const [lockedCampaignId, setLockedCampaignId] = useState<string>('');
-  const [repProfile, setRepProfile] = useState<Profile | null>(null);
 
   // Data state
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
@@ -71,19 +66,6 @@ export const AdminPortal: React.FC = () => {
   // ---------------------------------------------------------------------------
   const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
-
-  // On mount: check session and get profile
-  useEffect(() => {
-    getCurrentRep()
-      .then(async (user) => {
-        if (user) {
-          setIsAuthenticated(true);
-          const profile = await getCurrentRepProfile(); // <-- Fetch the Rep's class
-          setRepProfile(profile);
-        }
-      })
-      .finally(() => setAuthLoading(false));
-  }, []);
 
   // Load campaigns on mount (only if we know the rep's class)
   useEffect(() => {
@@ -145,18 +127,9 @@ export const AdminPortal: React.FC = () => {
     }
   };
 
-  const handleLogin = async (email: string, password: string) => {
-    await signInRep(email, password);
-    setIsAuthenticated(true);
-    const profile = await getCurrentRepProfile();
-    setRepProfile(profile);
-  };
-
   const handleLogout = async () => {
-    await signOutRep();
-    setIsAuthenticated(false);
+    await logout();
     setLockedCampaignId('');
-    setRepProfile(null); // <-- Clear profile
     setSubmissions([]);
     setCampaigns([]);
   };
