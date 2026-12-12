@@ -1,23 +1,12 @@
 import React, { useState } from 'react';
-import type { Campaign, Submission } from '../types';
-import {
-  createCampaign,
-  updateCampaign,
-  toggleCampaignStatus,
-  deleteCampaign,
-} from '../lib/api';
+import type { Submission } from '../types';
 import { exportSubmissionsToPDF } from '../lib/exportPdf';
 import { ReceiptModal } from './ReceiptModal';
 import { DistributionScanner } from './DistributionScanner';
 import { Toast } from './ui/Toast';
-import { useToast } from '../hooks/useToast';
 import { CampaignFormModal } from './CampaignFormModal';
 import { ManageCampaignsModal } from './ManageCampaignsModal';
 import { LoginScreen } from './LoginScreen';
-import { useAdminAuth } from '../hooks/useAdminAuth';
-import { useAdminData } from '../hooks/useAdminData';
-import { useSubmissionActions } from '../hooks/useSubmissionActions';
-import { useSubmissionFilters, ITEMS_PER_PAGE } from '../hooks/useSubmissionFilters';
 import { CampaignPicker } from './CampaignPicker';
 import { MetricsGrid } from './MetricsGrid';
 import { SubmissionsToolbar } from './SubmissionsToolbar';
@@ -26,13 +15,17 @@ import { Pagination } from './Pagination';
 import { DashboardHeader } from './DashboardHeader';
 import { SubmissionCardList } from './SubmissionCardList';
 import { SubmissionTable } from './SubmissionTable';
-import type { CampaignFormValues } from './CampaignFormModal';
-
+import { useToast } from '../hooks/useToast';
+import { useAdminAuth } from '../hooks/useAdminAuth';
+import { useAdminData } from '../hooks/useAdminData';
+import { useSubmissionFilters, ITEMS_PER_PAGE } from '../hooks/useSubmissionFilters';
+import { useSubmissionActions } from '../hooks/useSubmissionActions';
+import { useCampaignActions } from '../hooks/useCampaignActions';
 
 export const AdminPortal: React.FC = () => {
-  // Auth state
-   const { isAuthenticated, authLoading, repProfile, login: handleLogin, logout } = useAdminAuth();
-  
+  // Auth
+  const { isAuthenticated, authLoading, repProfile, login: handleLogin, logout } = useAdminAuth();
+
   // Campaign Lock State
   const [lockedCampaignId, setLockedCampaignId] = useState<string>('');
 
@@ -40,7 +33,7 @@ export const AdminPortal: React.FC = () => {
   const { campaigns, setCampaigns, submissions, setSubmissions, loading, refresh } =
     useAdminData(repProfile?.class_id, lockedCampaignId, isAuthenticated);
 
-  // Filters
+  // Filters, search, pagination and checkbox selection
   const {
     statusFilter,
     setStatusFilter,
@@ -62,18 +55,35 @@ export const AdminPortal: React.FC = () => {
 
   // Modals & feedback
   const [activeReceipt, setActiveReceipt] = useState<Submission | null>(null);
-  const [showCreateModal, setShowCreateModal] = useState(false);
   const [showManageModal, setShowManageModal] = useState(false);
+  const [showDistribution, setShowDistribution] = useState(false);
   const { toast, showToast } = useToast();
+
+  // Receipt actions: approve, reject, bulk approve
   const { isBulkApproving, handleApprove, handleReject, handleBulkApprove } =
     useSubmissionActions({ selectedIds, setSubmissions, setSelectedIds, showToast });
-  const [showDistribution, setShowDistribution] = useState(false);
 
-  // ---------------------------------------------------------------------------
-  // NEW: Edit campaign state
-  // ---------------------------------------------------------------------------
-  const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null);
-  const [isSavingEdit, setIsSavingEdit] = useState(false);
+  // Campaign actions: create, edit, archive, delete
+  const {
+    showCreateModal,
+    setShowCreateModal,
+    isCreatingCampaign,
+    editingCampaign,
+    setEditingCampaign,
+    isSavingEdit,
+    openEdit,
+    handleCreateCampaign,
+    handleSaveEdit,
+    handleToggleCampaign,
+    handleDeleteCampaign,
+  } = useCampaignActions({
+    repProfile,
+    lockedCampaignId,
+    setLockedCampaignId,
+    setCampaigns,
+    setSubmissions,
+    showToast,
+  });
 
   const handleRefresh = async () => {
     try {
@@ -89,108 +99,6 @@ export const AdminPortal: React.FC = () => {
     setLockedCampaignId('');
     setSubmissions([]);
     setCampaigns([]);
-  };
-
-  // New campaign form state
-  const [isCreatingCampaign, setIsCreatingCampaign] = useState(false);
-
-    const handleCreateCampaign = async (values: CampaignFormValues) => {
-    if (!repProfile) return;
-
-    setIsCreatingCampaign(true);
-    try {
-      const created = await createCampaign({
-        title: values.title.trim(),
-        course_code: values.course_code.trim() || undefined,
-        description: values.description.trim() || undefined,
-        amount: Number(values.amount),
-        bank_name: values.bank_name.trim(),
-        account_number: values.account_number.trim(),
-        account_name: values.account_name.trim(),
-        is_active: true,
-        class_id: repProfile.class_id,
-      });
-
-      setCampaigns([created, ...campaigns]);
-      setLockedCampaignId(created.id);
-      setShowCreateModal(false);
-      showToast(`Created item: ${created.title}`, 'success');
-    } catch {
-      showToast('Failed to create payment item.', 'error');
-    } finally {
-      setIsCreatingCampaign(false);
-    }
-  };
-
-  // ---------------------------------------------------------------------------
-  // NEW: Edit campaign handlers
-  // ---------------------------------------------------------------------------
-  const openEdit = (c: Campaign) => setEditingCampaign(c);
-
-  const handleSaveEdit = async (values: CampaignFormValues) => {
-    if (!editingCampaign) return;
-
-    const amountNum = Number(values.amount);
-    if (!Number.isFinite(amountNum) || amountNum <= 0) {
-      showToast('Enter a valid amount.', 'error');
-      return;
-    }
-
-    setIsSavingEdit(true);
-    try {
-      const updated = await updateCampaign(editingCampaign.id, {
-        title: values.title.trim(),
-        course_code: values.course_code.trim(),
-        description: values.description.trim(),
-        amount: amountNum,
-        bank_name: values.bank_name.trim(),
-        account_number: values.account_number.trim(),
-        account_name: values.account_name.trim(),
-      });
-
-      setCampaigns((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
-      setSubmissions((prev) =>
-        prev.map((s) => (s.campaign_id === updated.id ? { ...s, campaign: updated } : s))
-      );
-      setEditingCampaign(null);
-      showToast('Payment item updated!', 'success');
-    } catch {
-      showToast('Failed to update payment item.', 'error');
-    } finally {
-      setIsSavingEdit(false);
-    }
-  };
-
-  // Toggle Archive / Active
-  const handleToggleCampaign = async (id: string, currentStatus: boolean) => {
-    try {
-      await toggleCampaignStatus(id, !currentStatus);
-      setCampaigns(campaigns.map(c => c.id === id ? { ...c, is_active: !currentStatus } : c));
-      showToast(`Campaign ${currentStatus ? 'archived' : 'activated'}!`, 'success');
-    } catch {
-      showToast('Failed to update campaign.', 'error');
-    }
-  };
-
-  // Delete Campaign (with heavy warning)
-  const handleDeleteCampaign = async (id: string, title: string) => {
-    const confirm = window.confirm(
-      `🚨 ARE YOU ABSOLUTELY SURE? 🚨\n\nYou are about to permanently delete "${title}".\n\nThis will also delete EVERY STUDENT RECEIPT attached to this campaign. This action CANNOT be undone. Have you exported your PDF file?\n\nClick OK to permanently delete, or Cancel to go back.`
-    );
-    
-    if (!confirm) return;
-
-    try {
-      await deleteCampaign(id);
-      setCampaigns((prev) => prev.filter((c) => c.id !== id));
-      if (lockedCampaignId === id) {
-        setLockedCampaignId('');
-      }
-      setSubmissions((prev) => prev.filter((s) => s.campaign_id !== id));
-      showToast('Campaign permanently deleted.', 'info');
-    } catch {
-      showToast('Failed to delete campaign.', 'error');
-    }
   };
 
   const handleExport = async () => {
@@ -222,10 +130,15 @@ export const AdminPortal: React.FC = () => {
 
   const pendingCount = submissions.filter((s) => s.status === 'pending').length;
   const approvedCount = submissions.filter((s) => s.status === 'approved').length;
-  // calculate how many approved students have actually collected their manual
-  const collectedCount = submissions.filter((s) => s.status === 'approved' && s.collected_at !== null).length;
-  const activeCampaignsCount = campaigns.filter((c) => c.is_active && c.class_id === repProfile?.class_id).length;
+  // how many approved students have actually collected their manual
+  const collectedCount = submissions.filter(
+    (s) => s.status === 'approved' && s.collected_at !== null
+  ).length;
+  const activeCampaignsCount = campaigns.filter(
+    (c) => c.is_active && c.class_id === repProfile?.class_id
+  ).length;
 
+  // "Skip to next pending" inside the receipt popup
   const pendingQueue = filteredSubmissions.filter(
     (s) => s.status === 'pending' && s.id !== activeReceipt?.id
   );
@@ -241,7 +154,7 @@ export const AdminPortal: React.FC = () => {
   };
 
   // ---------------------------------------------------------------------------
-  // Loading / Login Screens
+  // Loading / Login screens
   // ---------------------------------------------------------------------------
   if (authLoading) {
     return (
@@ -251,12 +164,12 @@ export const AdminPortal: React.FC = () => {
     );
   }
 
-   if (!isAuthenticated) {
+  if (!isAuthenticated) {
     return <LoginScreen onLogin={handleLogin} />;
   }
 
   // ---------------------------------------------------------------------------
-  // Campaign Lock Screen
+  // Campaign picker screen
   // ---------------------------------------------------------------------------
   if (isAuthenticated && !lockedCampaignId) {
     const activeCampaigns = campaigns.filter(
@@ -285,6 +198,7 @@ export const AdminPortal: React.FC = () => {
       </>
     );
   }
+
   // ---------------------------------------------------------------------------
   // Dashboard
   // ---------------------------------------------------------------------------
@@ -407,16 +321,16 @@ export const AdminPortal: React.FC = () => {
         />
       )}
 
-      {/* NEW: Edit campaign modal */}
+      {/* Edit campaign modal */}
       {editingCampaign && (
-      <CampaignFormModal
-        mode="edit"
-        campaign={editingCampaign}
-        isSaving={isSavingEdit}
-        onSubmit={handleSaveEdit}
-        onClose={() => setEditingCampaign(null)}
-  />
-)}
+        <CampaignFormModal
+          mode="edit"
+          campaign={editingCampaign}
+          isSaving={isSavingEdit}
+          onSubmit={handleSaveEdit}
+          onClose={() => setEditingCampaign(null)}
+        />
+      )}
 
       {showDistribution && (
         <DistributionScanner
@@ -442,7 +356,6 @@ export const AdminPortal: React.FC = () => {
         />
       )}
 
-      {/* Toast */}
       <Toast toast={toast} />
     </div>
   );
