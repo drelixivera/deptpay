@@ -1,8 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import type { Campaign, Submission } from '../types';
 import {
-  getCampaigns,
-  getSubmissions,
   updateSubmissionStatus,
   createCampaign,
   updateCampaign,
@@ -18,6 +16,7 @@ import { CampaignFormModal } from './CampaignFormModal';
 import { ManageCampaignsModal } from './ManageCampaignsModal';
 import { LoginScreen } from './LoginScreen';
 import { useAdminAuth } from '../hooks/useAdminAuth';
+import { useAdminData } from '../hooks/useAdminData';
 import { useSubmissionFilters, ITEMS_PER_PAGE } from '../hooks/useSubmissionFilters';
 import { CampaignPicker } from './CampaignPicker';
 import { MetricsGrid } from './MetricsGrid';
@@ -38,10 +37,8 @@ export const AdminPortal: React.FC = () => {
   const [lockedCampaignId, setLockedCampaignId] = useState<string>('');
 
   // Data state
-  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
-
-  const [submissions, setSubmissions] = useState<Submission[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { campaigns, setCampaigns, submissions, setSubmissions, loading, refresh } =
+    useAdminData(repProfile?.class_id, lockedCampaignId, isAuthenticated);
 
   // Filters
   const {
@@ -78,57 +75,12 @@ export const AdminPortal: React.FC = () => {
   const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
 
-  // Load campaigns on mount (only if we know the rep's class)
-  useEffect(() => {
-    if (repProfile?.class_id) {
-      getCampaigns(repProfile.class_id) // <-- Pass the class ID
-        .then(setCampaigns)
-        .catch(console.error);
-    }
-  }, [repProfile]);
-
-  // Load data when lockedCampaignId changes
-  useEffect(() => {
-    if (isAuthenticated && lockedCampaignId) {
-      loadData();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated, lockedCampaignId]);
-
-  const loadData = async () => {
-    if (!repProfile?.class_id) return; // Guard clause
-    
-    setLoading(true);
-    try {
-      const [camps, subs] = await Promise.all([
-        getCampaigns(repProfile.class_id),
-        getSubmissions(lockedCampaignId, repProfile.class_id), // <-- Pass class ID
-      ]);
-      setCampaigns(camps);
-      setSubmissions(subs);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleRefresh = async () => {
-    setLoading(true);
     try {
-      if (!repProfile?.class_id) return;
-
-      const [camps, subs] = await Promise.all([
-        getCampaigns(repProfile.class_id), // <-- Add class ID here!
-        getSubmissions(lockedCampaignId, repProfile.class_id),
-      ]);
-      setCampaigns(camps);
-      setSubmissions(subs);
+      await refresh();
       showToast('Records refreshed!', 'info');
     } catch {
       showToast('Could not refresh records.', 'error');
-    } finally {
-      setLoading(false);
     }
   };
 
