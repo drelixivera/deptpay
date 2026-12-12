@@ -36,6 +36,8 @@ import { LoginScreen } from './LoginScreen';
 import { CampaignPicker } from './CampaignPicker';
 import { MetricsGrid } from './MetricsGrid';
 import { SubmissionsToolbar } from './SubmissionsToolbar';
+import { BulkActionBar } from './BulkActionBar';
+import { Pagination } from './Pagination';
 import type { CampaignFormValues } from './CampaignFormModal';
 import { PackageCheck } from 'lucide-react';
 
@@ -624,28 +626,12 @@ export const AdminPortal: React.FC = () => {
 
         {/* Bulk Action Bar */}
         {selectedIds.length > 0 && (
-          <div className="px-3 sm:px-4 py-2.5 bg-emerald-50 border-b border-emerald-200 flex items-center justify-between gap-2 animate-in fade-in duration-150">
-            <span className="text-xs font-bold text-emerald-900">
-              {selectedIds.length} {selectedIds.length === 1 ? 'receipt' : 'receipts'} selected
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setSelectedIds([])}
-                disabled={isBulkApproving}
-                className="px-2.5 py-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 bg-white border border-slate-200 rounded-lg cursor-pointer disabled:opacity-50"
-              >
-                Clear
-              </button>
-              <button
-                onClick={handleBulkApprove}
-                disabled={isBulkApproving}
-                className="px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-50"
-              >
-                <CheckCircle className="w-3.5 h-3.5" />
-                <span>{isBulkApproving ? 'Approving...' : `Approve Selected (${selectedIds.length})`}</span>
-              </button>
-            </div>
-          </div>
+          <BulkActionBar
+            selectedCount={selectedIds.length}
+            isApproving={isBulkApproving}
+            onClear={() => setSelectedIds([])}
+            onApprove={handleBulkApprove}
+          />
         )}
 
         {/* Mobile cards */}
@@ -842,35 +828,13 @@ export const AdminPortal: React.FC = () => {
 
         {/* Pagination Controls */}
         {!loading && filteredSubmissions.length > 0 && (
-          <div className="p-3 sm:p-4 border-t border-slate-100 flex items-center justify-between bg-slate-50/50">
-            <span className="text-[11px] sm:text-xs text-slate-500 font-medium">
-              Showing <span className="font-bold text-slate-800">{(currentPage - 1) * ITEMS_PER_PAGE + 1}</span> to{' '}
-              <span className="font-bold text-slate-800">
-                {Math.min(currentPage * ITEMS_PER_PAGE, filteredSubmissions.length)}
-              </span>{' '}
-              of <span className="font-bold text-slate-800">{filteredSubmissions.length}</span>
-            </span>
-            
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
-                className="px-3 py-1.5 text-xs font-bold rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
-              >
-                Previous
-              </button>
-              <span className="text-xs font-bold text-slate-700 px-2">
-                {currentPage} / {totalPages}
-              </span>
-              <button
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                disabled={currentPage === totalPages}
-                className="px-3 py-1.5 text-xs font-bold rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
-              >
-                Next
-              </button>
-            </div>
-          </div>
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={filteredSubmissions.length}
+            itemsPerPage={ITEMS_PER_PAGE}
+            onPageChange={setCurrentPage}
+          />
         )}
       </div>
 
