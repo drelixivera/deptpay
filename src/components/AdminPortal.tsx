@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { CheckCircle, Eye } from 'lucide-react';
 import type { Campaign, Submission, SubmissionStatus, Profile } from '../types';
 import {
   getCampaigns,
@@ -19,7 +18,6 @@ import { ReceiptModal } from './ReceiptModal';
 import { DistributionScanner } from './DistributionScanner';
 import { Toast } from './ui/Toast';
 import { useToast } from '../hooks/useToast';
-import { StatusBadge } from './ui/StatusBadge';
 import { CampaignFormModal } from './CampaignFormModal';
 import { ManageCampaignsModal } from './ManageCampaignsModal';
 import { LoginScreen } from './LoginScreen';
@@ -30,6 +28,7 @@ import { BulkActionBar } from './BulkActionBar';
 import { Pagination } from './Pagination';
 import { DashboardHeader } from './DashboardHeader';
 import { SubmissionCardList } from './SubmissionCardList';
+import { SubmissionTable } from './SubmissionTable';
 import type { CampaignFormValues } from './CampaignFormModal';
 
 
@@ -554,107 +553,19 @@ export const AdminPortal: React.FC = () => {
         />
 
         {/* Desktop table */}
-        <div className="hidden md:block overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-200 sticky top-0 z-10 shadow-sm">
-              <tr>
-                <th className="py-3 pl-4 pr-2 w-10">
-                  {selectableOnPage.length > 0 && (
-                    <input
-                      type="checkbox"
-                      checked={allPageSelected}
-                      onChange={toggleSelectAllPage}
-                      title="Select all approvable on this page"
-                      aria-label="Select all approvable on this page"
-                      className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
-                    />
-                  )}
-                </th>
-                <th className="py-3 px-4">Student</th>
-                <th className="py-3 px-4">Matric No</th>
-                <th className="py-3 px-4">Submitted</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
-                <tr>
-                  <td colSpan={6} className="text-center py-10 text-slate-400">
-                    Loading records...
-                  </td>
-                </tr>
-              ) : filteredSubmissions.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="text-center py-12 text-slate-400">
-                    No submissions found matching this filter.
-                  </td>
-                </tr>
-              ) : (
-                currentSubmissions.map((sub) => (
-                  <tr key={sub.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="py-3.5 pl-4 pr-2">
-                      {isApprovable(sub) && (
-                        <input
-                          type="checkbox"
-                          checked={selectedIds.includes(sub.id)}
-                          onChange={() => toggleSelectOne(sub.id)}
-                          aria-label={`Select ${sub.full_name}`}
-                          className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
-                        />
-                      )}
-                    </td>
-                    <td className="py-3.5 px-4 font-semibold text-slate-900">
-                      <div>{sub.full_name}</div>
-                      {sub.phone_number && (
-                        <span className="text-[11px] text-slate-400 font-normal">
-                          {sub.phone_number}
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3.5 px-4 font-mono font-bold text-emerald-800">
-                      {sub.matric_number}
-                    </td>
-                    <td className="py-3.5 px-4 text-slate-500">
-                      {new Date(sub.created_at).toLocaleDateString('en-GB')}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <StatusBadge status={sub.status} size="md" />
-                        
-                        {sub.collected_at && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200">
-                            <CheckCircle className="w-3 h-3" />
-                            Collected
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4 text-right space-x-1">
-                      <button
-                        onClick={() => setActiveReceipt(sub)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-[11px] transition-colors cursor-pointer"
-                      >
-                        <Eye className="w-3.5 h-3.5 text-slate-500" />
-                        <span>Inspect</span>
-                      </button>
-
-                      {sub.status !== 'approved' && sub.rejection_reason !== 'Replaced by a new upload from the student.' && (
-                        <button
-                          onClick={() => handleApprove(sub.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] transition-colors shadow-2xs cursor-pointer"
-                        >
-                          <CheckCircle className="w-3.5 h-3.5" />
-                          <span>Approve</span>
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <SubmissionTable
+          submissions={currentSubmissions}
+          isEmpty={filteredSubmissions.length === 0}
+          loading={loading}
+          selectableCount={selectableOnPage.length}
+          allPageSelected={allPageSelected}
+          selectedIds={selectedIds}
+          isApprovable={isApprovable}
+          onToggleSelectAll={toggleSelectAllPage}
+          onToggleSelectOne={toggleSelectOne}
+          onInspect={setActiveReceipt}
+          onApprove={handleApprove}
+        />
 
         {/* Pagination Controls */}
         {!loading && filteredSubmissions.length > 0 && (
