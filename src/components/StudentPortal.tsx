@@ -1,28 +1,28 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import {  
-  Check, 
-  Copy, 
-  Search, 
-  Clock, 
-  CheckCircle2, 
-  XCircle, 
-  Building2, 
-  ShieldAlert,  
+import {
+  Check,
+  Copy,
+  Search,
+  Clock,
+  CheckCircle2,
+  XCircle,
+  Building2,
+  ShieldAlert,
   ArrowRight,
   Receipt,
   FileCheck2,
   Image,
-  ChevronDown
+  ChevronDown,
+  QrCode,
 } from 'lucide-react';
 import type { Campaign, Submission } from '../types';
 import { getCampaigns, submitReceipt, getSubmissionsByMatric } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { getDepartmentName } from '../lib/utils';
 import { InstallPWA } from './InstallPWA';
-import { QRCodeSVG } from 'qrcode.react';
+import { QrTicketModal } from './QrTicketModal';
 import { Toast } from './ui/Toast';
 import { useToast } from '../hooks/useToast';
-import { QrCode, X } from 'lucide-react'; 
 
 interface StudentPortalProps {
   classSlug: string;
@@ -94,7 +94,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
   // Fetch class_id from slug, then load campaigns
   useEffect(() => {
     let mounted = true;
-    
+
     if (!navigator.onLine) {
       setNetworkError(true);
       setLoading(false);
@@ -120,7 +120,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
 
         const data = await getCampaigns(fetchedClassId);
         if (!mounted) return;
-        
+
         const active = data.filter((c) => c.is_active);
         setCampaigns(active);
         setSelectedCampaignId((prev) => prev || (active.length > 0 ? active[0].id : ''));
@@ -147,7 +147,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
     setMatricNumber('');
     setPhoneNumber('');
   };
-  
+
   const selectedCampaign = campaigns.find(c => c.id === selectedCampaignId);
 
   const handleCopyAccount = () => {
@@ -236,7 +236,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
 
     window.addEventListener('paste', handlePaste);
     return () => window.removeEventListener('paste', handlePaste);
-  }, [handleImageSelection]);
+  }, [handleImageSelection, showToast]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -287,7 +287,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
         localStorage.setItem('deptpay_saved_student', JSON.stringify(toSave));
         setSavedStudent(toSave);
       } catch { /* ignore */ }
-      
+
       setFullName(''); setMatricNumber(''); setPhoneNumber(''); setReceiptFile(null); setPreviewUrl(null);
     } catch (err: any) {
       setErrorMsg(err.message || 'Submission failed.');
@@ -401,7 +401,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
             </div>
           ) : (
             <div className="space-y-6">
-              
+
               {/* Step 1: Select Item */}
               <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm">
                 <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">
@@ -431,7 +431,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
               {selectedCampaign && (
                 <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 text-white rounded-3xl p-6 shadow-xl relative overflow-hidden border border-slate-800">
                   <div className="absolute top-0 right-0 -mt-4 -mr-4 w-24 h-24 bg-emerald-500/20 rounded-full blur-2xl pointer-events-none"></div>
-                  
+
                   <div className="flex justify-between items-center mb-6">
                     <div className="flex items-center gap-2 text-emerald-400">
                       <Building2 className="w-5 h-5" />
@@ -468,12 +468,12 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
 
               {/* Step 3: Upload Form */}
               <form onSubmit={handleSubmit} className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-6">
-                
+
                 <div>
                   <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">
                     Upload Receipt
                   </label>
-                  
+
                   {previewUrl ? (
                     <div className="relative rounded-2xl border-2 border-emerald-400 overflow-hidden group">
                       <img src={previewUrl} alt="Receipt" className="w-full h-48 object-cover bg-slate-50" />
@@ -514,7 +514,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
                       </button>
                     )}
                   </div>
-                  
+
                   <div className="space-y-3">
                     <input
                       type="text" required placeholder="Full Name (e.g. Ojo Daniel)"
@@ -610,13 +610,12 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
                     </div>
 
                     <div className="flex items-center justify-between pt-3 border-t border-slate-100">
-                                            {sub.status === 'approved' && (
+                      {sub.status === 'approved' && (
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-100">
                             <CheckCircle2 className="w-3.5 h-3.5" /> Approved
                           </span>
 
-                          {/* ADD THE COLLECTED BADGE HERE */}
                           {sub.collected_at && (
                             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">
                               <CheckCircle2 className="w-3.5 h-3.5" /> Collected
@@ -644,7 +643,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
                           <XCircle className="w-3.5 h-3.5" /> Rejected
                         </span>
                       )}
-                      
+
                       {sub.status === 'rejected' && (
                         <button
                           onClick={() => { setSelectedCampaignId(sub.campaign_id); setActiveTab('submit'); }}
@@ -664,38 +663,9 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
 
       {/* QR Code Modal */}
       {qrSubmission && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl p-8 w-full max-w-sm text-center relative animate-in zoom-in-95">
-            <button 
-              onClick={() => setQrSubmission(null)}
-              className="absolute top-4 right-4 p-2 bg-slate-100 rounded-full text-slate-500 hover:text-slate-800 cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-            <h3 className="text-xl font-bold text-slate-900 mb-1">Collection Ticket</h3>
-            <p className="text-xs text-slate-500 mb-6">Show this to your Class Rep to collect your manual.</p>
-            
-            <div className="bg-white p-4 rounded-2xl border-4 border-slate-100 inline-block mb-4 shadow-sm">
-              <QRCodeSVG 
-                value={qrSubmission.id} 
-                size={200}
-                bgColor={"#ffffff"}
-                fgColor={"#0f172a"}
-                level={"H"}
-              />
-            </div>
-            
-            <div className="text-left bg-slate-50 p-4 rounded-xl border border-slate-100">
-              <p className="text-xs text-slate-500">Student Name</p>
-              <p className="font-bold text-slate-900">{qrSubmission.full_name}</p>
-              <p className="text-xs text-slate-500 mt-2">Matric Number</p>
-              <p className="font-mono font-bold text-emerald-700">{qrSubmission.matric_number}</p>
-            </div>
-          </div>
-        </div>
+        <QrTicketModal submission={qrSubmission} onClose={() => setQrSubmission(null)} />
       )}
 
-      {/* Toast Notification */}
       <Toast toast={toast} />
     </div>
   );
