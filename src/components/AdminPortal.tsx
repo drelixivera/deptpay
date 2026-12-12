@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import type { Campaign, Submission, SubmissionStatus } from '../types';
+import type { Campaign, Submission } from '../types';
 import {
   getCampaigns,
   getSubmissions,
@@ -18,6 +18,7 @@ import { CampaignFormModal } from './CampaignFormModal';
 import { ManageCampaignsModal } from './ManageCampaignsModal';
 import { LoginScreen } from './LoginScreen';
 import { useAdminAuth } from '../hooks/useAdminAuth';
+import { useSubmissionFilters, ITEMS_PER_PAGE } from '../hooks/useSubmissionFilters';
 import { CampaignPicker } from './CampaignPicker';
 import { MetricsGrid } from './MetricsGrid';
 import { SubmissionsToolbar } from './SubmissionsToolbar';
@@ -43,15 +44,25 @@ export const AdminPortal: React.FC = () => {
   const [loading, setLoading] = useState(true);
 
   // Filters
-  const [statusFilter, setStatusFilter] = useState<'all' | SubmissionStatus | 'collected'>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  const {
+    statusFilter,
+    setStatusFilter,
+    searchQuery,
+    setSearchQuery,
+    currentPage,
+    setCurrentPage,
+    selectedIds,
+    setSelectedIds,
+    filteredSubmissions,
+    totalPages,
+    currentSubmissions,
+    selectableOnPage,
+    allPageSelected,
+    isApprovable,
+    toggleSelectOne,
+    toggleSelectAllPage,
+  } = useSubmissionFilters(submissions, lockedCampaignId);
 
-  // Pagination
-  const [currentPage, setCurrentPage] = useState(1);
-  const ITEMS_PER_PAGE = 10;
-
-  // Bulk selection
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isBulkApproving, setIsBulkApproving] = useState(false);
 
   // Modals & feedback
@@ -83,12 +94,6 @@ export const AdminPortal: React.FC = () => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, lockedCampaignId]);
-
-  // Reset pagination & bulk selection on filter change
-  useEffect(() => {
-    setCurrentPage(1);
-    setSelectedIds([]);
-  }, [searchQuery, statusFilter, lockedCampaignId]);
 
   const loadData = async () => {
     if (!repProfile?.class_id) return; // Guard clause
@@ -346,54 +351,6 @@ export const AdminPortal: React.FC = () => {
   // calculate how many approved students have actually collected their manual
   const collectedCount = submissions.filter((s) => s.status === 'approved' && s.collected_at !== null).length;
   const activeCampaignsCount = campaigns.filter((c) => c.is_active && c.class_id === repProfile?.class_id).length;
-
-  // Filtering & Pagination
-  const filteredSubmissions = submissions.filter((s) => {
-    let matchesStatus = statusFilter === 'all' || s.status === statusFilter;
-    
-    // Special case: If filtering by "collected", check the collected_at field
-    if (statusFilter === 'collected') {
-       matchesStatus = s.status === 'approved' && s.collected_at != null;
-    }
-
-    const query = searchQuery.toLowerCase().trim();
-    const matchesSearch =
-      !query ||
-      s.full_name.toLowerCase().includes(query) ||
-      s.matric_number.toLowerCase().includes(query) ||
-      (s.phone_number && s.phone_number.includes(query));
-    return matchesStatus && matchesSearch;
-  });
-
-  const totalPages = Math.ceil(filteredSubmissions.length / ITEMS_PER_PAGE);
-  const currentSubmissions = filteredSubmissions.slice(
-    (currentPage - 1) * ITEMS_PER_PAGE,
-    currentPage * ITEMS_PER_PAGE
-  );
-
-  const isApprovable = (sub: Submission) =>
-    sub.status !== 'approved' && sub.rejection_reason !== 'Replaced by a new upload from the student.';
-
-  const selectableOnPage = currentSubmissions.filter(isApprovable);
-  const allPageSelected =
-    selectableOnPage.length > 0 && selectableOnPage.every((s) => selectedIds.includes(s.id));
-
-  const toggleSelectOne = (id: string) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
-
-  const toggleSelectAllPage = () => {
-    if (allPageSelected) {
-      const pageIds = new Set(selectableOnPage.map((s) => s.id));
-      setSelectedIds((prev) => prev.filter((id) => !pageIds.has(id)));
-    } else {
-      const next = new Set(selectedIds);
-      selectableOnPage.forEach((s) => next.add(s.id));
-      setSelectedIds(Array.from(next));
-    }
-  };
 
   const pendingQueue = filteredSubmissions.filter(
     (s) => s.status === 'pending' && s.id !== activeReceipt?.id
