@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import type { Campaign, Submission } from '../types';
 import {
-  updateSubmissionStatus,
   createCampaign,
   updateCampaign,
   toggleCampaignStatus,
@@ -17,6 +16,7 @@ import { ManageCampaignsModal } from './ManageCampaignsModal';
 import { LoginScreen } from './LoginScreen';
 import { useAdminAuth } from '../hooks/useAdminAuth';
 import { useAdminData } from '../hooks/useAdminData';
+import { useSubmissionActions } from '../hooks/useSubmissionActions';
 import { useSubmissionFilters, ITEMS_PER_PAGE } from '../hooks/useSubmissionFilters';
 import { CampaignPicker } from './CampaignPicker';
 import { MetricsGrid } from './MetricsGrid';
@@ -60,13 +60,13 @@ export const AdminPortal: React.FC = () => {
     toggleSelectAllPage,
   } = useSubmissionFilters(submissions, lockedCampaignId);
 
-  const [isBulkApproving, setIsBulkApproving] = useState(false);
-
   // Modals & feedback
   const [activeReceipt, setActiveReceipt] = useState<Submission | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showManageModal, setShowManageModal] = useState(false);
   const { toast, showToast } = useToast();
+  const { isBulkApproving, handleApprove, handleReject, handleBulkApprove } =
+    useSubmissionActions({ selectedIds, setSubmissions, setSelectedIds, showToast });
   const [showDistribution, setShowDistribution] = useState(false);
 
   // ---------------------------------------------------------------------------
@@ -89,84 +89,6 @@ export const AdminPortal: React.FC = () => {
     setLockedCampaignId('');
     setSubmissions([]);
     setCampaigns([]);
-  };
-
-  const handleApprove = async (id: string): Promise<boolean> => {
-    try {
-      await updateSubmissionStatus(id, 'approved');
-      setSubmissions((prev) =>
-        prev.map((s) =>
-          s.id === id ? { ...s, status: 'approved', reviewed_at: new Date().toISOString() } : s
-        )
-      );
-      setSelectedIds((prev) => prev.filter((item) => item !== id));
-      showToast('Receipt approved & recorded!', 'success');
-      return true;
-    } catch (err: any) {
-      if (err?.code === '23505' || err?.message?.includes('unique') || err?.message?.includes('duplicate')) {
-        showToast('Cannot approve: An active or approved submission already exists for this student.', 'error');
-      } else {
-        showToast(err?.message || 'Failed to approve receipt. Check connection.', 'error');
-      }
-      return false;
-    }
-  };
-
-  const handleReject = async (id: string, reason: string): Promise<boolean> => {
-    try {
-      await updateSubmissionStatus(id, 'rejected', reason);
-      setSubmissions((prev) =>
-        prev.map((s) =>
-          s.id === id
-            ? { ...s, status: 'rejected', rejection_reason: reason, reviewed_at: new Date().toISOString() }
-            : s
-        )
-      );
-      setSelectedIds((prev) => prev.filter((item) => item !== id));
-      showToast('Receipt marked as rejected.', 'info');
-      return true;
-    } catch {
-      showToast('Failed to update receipt. Check connection.', 'error');
-      return false;
-    }
-  };
-
-  const handleBulkApprove = async () => {
-    if (selectedIds.length === 0 || isBulkApproving) return;
-    setIsBulkApproving(true);
-
-    const succeededIds: string[] = [];
-    let failedCount = 0;
-    const reviewedAt = new Date().toISOString();
-
-    for (const id of selectedIds) {
-      try {
-        await updateSubmissionStatus(id, 'approved');
-        succeededIds.push(id);
-      } catch {
-        failedCount++;
-      }
-    }
-
-    if (succeededIds.length > 0) {
-      const succeededSet = new Set(succeededIds);
-      setSubmissions((prev) =>
-        prev.map((s) =>
-          succeededSet.has(s.id) ? { ...s, status: 'approved', reviewed_at: reviewedAt } : s
-        )
-      );
-    }
-
-    setSelectedIds([]);
-    setIsBulkApproving(false);
-
-    if (failedCount === 0) {
-      showToast(`Approved ${succeededIds.length} ${succeededIds.length === 1 ? 'receipt' : 'receipts'}!`, 'success');
-    } else if (succeededIds.length > 0) {
-      showToast(`Approved ${succeededIds.length}, but ${failedCount} failed (possible duplicate).`, 'info');
-    } else {
-      showToast('Could not approve selected receipts. Check connection or duplicates.', 'error');
-    }
   };
 
   // New campaign form state
