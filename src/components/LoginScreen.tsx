@@ -56,7 +56,7 @@ export const LoginScreen = ({ onLogin }: LoginScreenProps) => {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="xxxxxxx@example.com"
+              placeholder="mail@example.com"
               className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
             />
           </div>
