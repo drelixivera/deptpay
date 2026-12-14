@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Check,
   Copy,
@@ -8,7 +8,6 @@ import {
   ArrowRight,
   Receipt,
   FileCheck2,
-  Image,
   ChevronDown,
 } from 'lucide-react';
 import type { Campaign, Submission } from '../types';
@@ -18,8 +17,10 @@ import { getDepartmentName } from '../lib/utils';
 import { InstallPWA } from './InstallPWA';
 import { QrTicketModal } from './QrTicketModal';
 import { StatusTracker } from './StatusTracker';
+import { ReceiptUploader } from './ReceiptUploader';
 import { Toast } from './ui/Toast';
 import { useToast } from '../hooks/useToast';
+import { useReceiptUpload } from '../hooks/useReceiptUpload';
 
 interface StudentPortalProps {
   classSlug: string;
@@ -55,10 +56,6 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
     return '';
   });
 
-  const [receiptFile, setReceiptFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [copiedBank, setCopiedBank] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -87,6 +84,10 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
   });
 
   const { toast, showToast } = useToast();
+
+  // Receipt picking, drag & drop and paste
+  const receiptUpload = useReceiptUpload({ setErrorMsg, showToast });
+  const { receiptFile, clear: clearReceipt } = receiptUpload;
 
   // Fetch class_id from slug, then load campaigns
   useEffect(() => {
@@ -155,86 +156,6 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
     setTimeout(() => setCopiedBank(false), 2000);
   };
 
-  const handleImageSelection = useCallback((file: File) => {
-    if (!file.type.startsWith('image/')) {
-      setErrorMsg('Please upload an image file (PNG, JPG, or WEBP)');
-      return;
-    }
-    setPreviewUrl((prev) => {
-      if (prev) URL.revokeObjectURL(prev);
-      return URL.createObjectURL(file);
-    });
-    setReceiptFile(file);
-    setErrorMsg('');
-  }, []);
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      handleImageSelection(e.target.files[0]);
-      e.target.value = '';
-    }
-  };
-
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(true);
-  };
-
-  const handleDragLeave = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      handleImageSelection(e.dataTransfer.files[0]);
-    }
-  };
-
-  // Keyboard paste listener
-  useEffect(() => {
-    const handlePaste = (e: ClipboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
-        const items = e.clipboardData?.items;
-        if (!items) return;
-        let hasImage = false;
-        for (let i = 0; i < items.length; i++) {
-          if (items[i].type.startsWith('image/')) {
-            hasImage = true;
-            break;
-          }
-        }
-        if (!hasImage) return;
-      }
-
-      const items = e.clipboardData?.items;
-      if (!items) return;
-
-      for (let i = 0; i < items.length; i++) {
-        if (items[i].type.startsWith('image/')) {
-          const file = items[i].getAsFile();
-          if (file) {
-            e.preventDefault();
-            const ext = file.type.split('/')[1] || 'png';
-            const namedFile = new File([file], `pasted_receipt_${Date.now()}.${ext}`, { type: file.type });
-            handleImageSelection(namedFile);
-            showToast('Receipt pasted!', 'success');
-            break;
-          }
-        }
-      }
-    };
-
-    window.addEventListener('paste', handlePaste);
-    return () => window.removeEventListener('paste', handlePaste);
-  }, [handleImageSelection, showToast]);
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
@@ -285,7 +206,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
         setSavedStudent(toSave);
       } catch { /* ignore */ }
 
-      setFullName(''); setMatricNumber(''); setPhoneNumber(''); setReceiptFile(null); setPreviewUrl(null);
+      setFullName(''); setMatricNumber(''); setPhoneNumber(''); clearReceipt();
     } catch (err: any) {
       setErrorMsg(err.message || 'Submission failed.');
     } finally {
@@ -465,39 +386,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
               {/* Step 3: Upload Form */}
               <form onSubmit={handleSubmit} className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-6">
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">
-                    Upload Receipt
-                  </label>
-
-                  {previewUrl ? (
-                    <div className="relative rounded-2xl border-2 border-emerald-400 overflow-hidden group">
-                      <img src={previewUrl} alt="Receipt" className="w-full h-48 object-cover bg-slate-50" />
-                      <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-3">
-                         <button type="button" onClick={() => fileInputRef.current?.click()} className="bg-white text-slate-900 font-bold text-xs px-4 py-2 rounded-lg cursor-pointer">Change</button>
-                         <button type="button" onClick={() => { setReceiptFile(null); setPreviewUrl(null); }} className="bg-rose-600 text-white font-bold text-xs px-4 py-2 rounded-lg cursor-pointer">Remove</button>
-                      </div>
-                      <div className="absolute bottom-0 left-0 right-0 bg-emerald-500 text-white text-[10px] font-bold uppercase text-center py-1">
-                        Ready to submit
-                      </div>
-                    </div>
-                  ) : (
-                    <div
-                      onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop}
-                      onClick={() => fileInputRef.current?.click()}
-                      className={`border-2 border-dashed rounded-2xl p-8 flex flex-col items-center justify-center cursor-pointer transition-all ${
-                        isDragging ? 'border-emerald-500 bg-emerald-50' : 'border-slate-300 bg-slate-50 hover:border-emerald-400 hover:bg-slate-100'
-                      }`}
-                    >
-                      <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mb-3">
-                        <Image className="w-5 h-5" />
-                      </div>
-                      <p className="text-sm font-bold text-slate-800">Tap to upload screenshot</p>
-                      <p className="text-xs text-slate-500 mt-1">or press Ctrl+V to paste</p>
-                    </div>
-                  )}
-                  <input ref={fileInputRef} type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
-                </div>
+                <ReceiptUploader upload={receiptUpload} />
 
                 <div>
                   <div className="flex items-center justify-between mb-3">
