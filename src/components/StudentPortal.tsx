@@ -1,9 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Check,
-  Copy,
   CheckCircle2,
-  Building2,
   ShieldAlert,
   ArrowRight,
   Receipt,
@@ -18,6 +15,8 @@ import { InstallPWA } from './InstallPWA';
 import { QrTicketModal } from './QrTicketModal';
 import { StatusTracker } from './StatusTracker';
 import { ReceiptUploader } from './ReceiptUploader';
+import { BankDetailsCard } from './BankDetailsCard';
+import { StudentDetailsFields } from './StudentDetailsFields';
 import { Toast } from './ui/Toast';
 import { useToast } from '../hooks/useToast';
 import { useReceiptUpload } from '../hooks/useReceiptUpload';
@@ -57,7 +56,6 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [copiedBank, setCopiedBank] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [submittedSuccess, setSubmittedSuccess] = useState<Submission | null>(null);
   const [networkError, setNetworkError] = useState(!navigator.onLine);
@@ -147,14 +145,6 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
   };
 
   const selectedCampaign = campaigns.find(c => c.id === selectedCampaignId);
-
-  const handleCopyAccount = () => {
-    if (!selectedCampaign) return;
-    navigator.clipboard.writeText(selectedCampaign.account_number);
-    setCopiedBank(true);
-    showToast('Account number copied!', 'success');
-    setTimeout(() => setCopiedBank(false), 2000);
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -346,41 +336,10 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
 
               {/* Step 2: Bank Card */}
               {selectedCampaign && (
-                <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 text-white rounded-3xl p-6 shadow-xl relative overflow-hidden border border-slate-800">
-                  <div className="absolute top-0 right-0 -mt-4 -mr-4 w-24 h-24 bg-emerald-500/20 rounded-full blur-2xl pointer-events-none"></div>
-
-                  <div className="flex justify-between items-center mb-6">
-                    <div className="flex items-center gap-2 text-emerald-400">
-                      <Building2 className="w-5 h-5" />
-                      <span className="text-xs font-bold uppercase tracking-widest">Transfer To</span>
-                    </div>
-                    <span className="text-lg font-black text-emerald-300">₦{selectedCampaign.amount.toLocaleString()}</span>
-                  </div>
-
-                  <div className="space-y-4">
-                    <div>
-                      <p className="text-[10px] text-slate-400 uppercase tracking-widest font-bold mb-1">Bank</p>
-                      <p className="font-bold text-sm">{selectedCampaign.bank_name}</p>
-                    </div>
-                    <div>
-                      <p className="text-[10px] text-slate-400 uppercase tracking-widest font-bold mb-1">Account Number</p>
-                      <div className="flex items-center justify-between bg-white/10 rounded-xl p-3 border border-white/10">
-                        <span className="font-mono text-xl font-bold tracking-wider">{selectedCampaign.account_number}</span>
-                        <button
-                          onClick={handleCopyAccount}
-                          className="bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5"
-                        >
-                          {copiedBank ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                          {copiedBank ? 'Copied' : 'Copy'}
-                        </button>
-                      </div>
-                    </div>
-                    <div>
-                      <p className="text-[10px] text-slate-400 uppercase tracking-widest font-bold mb-1">Account Name</p>
-                      <p className="font-bold text-sm">{selectedCampaign.account_name}</p>
-                    </div>
-                  </div>
-                </div>
+                <BankDetailsCard
+                  campaign={selectedCampaign}
+                  onCopied={() => showToast('Account number copied!', 'success')}
+                />
               )}
 
               {/* Step 3: Upload Form */}
@@ -388,38 +347,16 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
 
                 <ReceiptUploader upload={receiptUpload} />
 
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest">
-                      Student Details
-                    </label>
-                    {savedStudent && (
-                      <button type="button" onClick={clearSavedStudent} className="text-[10px] text-emerald-600 font-bold hover:underline cursor-pointer">
-                        Not {savedStudent.fullName.split(' ')[0]}?
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="space-y-3">
-                    <input
-                      type="text" required placeholder="Full Name (e.g. Ojo Daniel)"
-                      value={fullName} onChange={(e) => setFullName(e.target.value)}
-                      className="w-full p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500 outline-none"
-                    />
-                    <div className="grid grid-cols-2 gap-3">
-                      <input
-                        type="text" required placeholder="Matric No (2024...)"
-                        value={matricNumber} onChange={(e) => setMatricNumber(e.target.value)}
-                        className="w-full p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono uppercase font-bold focus:ring-2 focus:ring-emerald-500 outline-none"
-                      />
-                      <input
-                        type="tel" placeholder="WhatsApp (Optional)"
-                        value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)}
-                        className="w-full p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500 outline-none"
-                      />
-                    </div>
-                  </div>
-                </div>
+                <StudentDetailsFields
+                  fullName={fullName}
+                  matricNumber={matricNumber}
+                  phoneNumber={phoneNumber}
+                  onFullNameChange={setFullName}
+                  onMatricChange={setMatricNumber}
+                  onPhoneChange={setPhoneNumber}
+                  savedName={savedStudent?.fullName}
+                  onClearSaved={clearSavedStudent}
+                />
 
                 {errorMsg && (
                   <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs flex items-center gap-2">
