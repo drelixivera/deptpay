@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   CheckCircle2,
   ShieldAlert,
@@ -7,9 +7,8 @@ import {
   FileCheck2,
   ChevronDown,
 } from 'lucide-react';
-import type { Campaign, Submission } from '../types';
-import { getCampaigns, submitReceipt, getSubmissionsByMatric } from '../lib/api';
-import { supabase } from '../lib/supabase';
+import type { Submission } from '../types';
+import { submitReceipt, getSubmissionsByMatric } from '../lib/api';
 import { getDepartmentName } from '../lib/utils';
 import { InstallPWA } from './InstallPWA';
 import { QrTicketModal } from './QrTicketModal';
@@ -20,6 +19,7 @@ import { StudentDetailsFields } from './StudentDetailsFields';
 import { Toast } from './ui/Toast';
 import { useToast } from '../hooks/useToast';
 import { useReceiptUpload } from '../hooks/useReceiptUpload';
+import { useClassCampaigns } from '../hooks/useClassCampaigns';
 
 interface StudentPortalProps {
   classSlug: string;
@@ -27,10 +27,15 @@ interface StudentPortalProps {
 
 export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
   const [activeTab, setActiveTab] = useState<'submit' | 'status'>('submit');
-  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
-  const [selectedCampaignId, setSelectedCampaignId] = useState<string>('');
-  const [loading, setLoading] = useState(navigator.onLine);
-  const [classId, setClassId] = useState<string>('');
+  const {
+    campaigns,
+    classId,
+    loading,
+    networkError,
+    selectedCampaignId,
+    setSelectedCampaignId,
+    selectedCampaign,
+  } = useClassCampaigns(classSlug);
 
   // Form State
   const [fullName, setFullName] = useState<string>(() => {
@@ -58,7 +63,6 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [submittedSuccess, setSubmittedSuccess] = useState<Submission | null>(null);
-  const [networkError, setNetworkError] = useState(!navigator.onLine);
 
   // Status Tracker State
   const [searchMatric, setSearchMatric] = useState('');
@@ -87,55 +91,6 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
   const receiptUpload = useReceiptUpload({ setErrorMsg, showToast });
   const { receiptFile, clear: clearReceipt } = receiptUpload;
 
-  // Fetch class_id from slug, then load campaigns
-  useEffect(() => {
-    let mounted = true;
-
-    if (!navigator.onLine) {
-      setNetworkError(true);
-      setLoading(false);
-      return;
-    }
-
-    const loadData = async () => {
-      try {
-        const { data: classData, error: classError } = await supabase
-          .from('classes')
-          .select('id')
-          .eq('slug', classSlug)
-          .single();
-
-        if (classError || !classData) {
-          console.error('Class not found for slug:', classSlug);
-          if (mounted) setNetworkError(true);
-          return;
-        }
-
-        const fetchedClassId = classData.id;
-        if (mounted) setClassId(fetchedClassId);
-
-        const data = await getCampaigns(fetchedClassId);
-        if (!mounted) return;
-
-        const active = data.filter((c) => c.is_active);
-        setCampaigns(active);
-        setSelectedCampaignId((prev) => prev || (active.length > 0 ? active[0].id : ''));
-        setNetworkError(false);
-      } catch (err) {
-        console.error(err);
-        if (mounted) setNetworkError(true);
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    };
-
-    loadData();
-
-    return () => {
-      mounted = false;
-    };
-  }, [classSlug]);
-
   const clearSavedStudent = () => {
     localStorage.removeItem('deptpay_saved_student');
     setSavedStudent(null);
@@ -143,8 +98,6 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
     setMatricNumber('');
     setPhoneNumber('');
   };
-
-  const selectedCampaign = campaigns.find(c => c.id === selectedCampaignId);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
