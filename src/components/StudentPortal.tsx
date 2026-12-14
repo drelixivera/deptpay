@@ -20,6 +20,7 @@ import { Toast } from './ui/Toast';
 import { useToast } from '../hooks/useToast';
 import { useReceiptUpload } from '../hooks/useReceiptUpload';
 import { useClassCampaigns } from '../hooks/useClassCampaigns';
+import { useStudentForm } from '../hooks/useStudentForm';
 
 interface StudentPortalProps {
   classSlug: string;
@@ -37,28 +38,19 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
     selectedCampaign,
   } = useClassCampaigns(classSlug);
 
-  // Form State
-  const [fullName, setFullName] = useState<string>(() => {
-    try {
-      const raw = localStorage.getItem('deptpay_saved_student');
-      if (raw) return (JSON.parse(raw) as { fullName: string }).fullName ?? '';
-    } catch { /* ignore */ }
-    return '';
-  });
-  const [matricNumber, setMatricNumber] = useState<string>(() => {
-    try {
-      const raw = localStorage.getItem('deptpay_saved_student');
-      if (raw) return (JSON.parse(raw) as { matricNumber: string }).matricNumber ?? '';
-    } catch { /* ignore */ }
-    return '';
-  });
-  const [phoneNumber, setPhoneNumber] = useState<string>(() => {
-    try {
-      const raw = localStorage.getItem('deptpay_saved_student');
-      if (raw) return (JSON.parse(raw) as { phoneNumber: string }).phoneNumber ?? '';
-    } catch { /* ignore */ }
-    return '';
-  });
+  // Form fields + "remember me"
+  const {
+    fullName,
+    setFullName,
+    matricNumber,
+    setMatricNumber,
+    phoneNumber,
+    setPhoneNumber,
+    savedStudent,
+    saveStudent,
+    resetFields,
+    clearSavedStudent,
+  } = useStudentForm();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -73,31 +65,11 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
   // QR modal state
   const [qrSubmission, setQrSubmission] = useState<Submission | null>(null);
 
-  // Remember Me State
-  const [savedStudent, setSavedStudent] = useState<{ fullName: string; matricNumber: string; phoneNumber: string } | null>(() => {
-    try {
-      const raw = localStorage.getItem('deptpay_saved_student');
-      if (raw) {
-        const p = JSON.parse(raw) as { fullName: string; matricNumber: string; phoneNumber: string };
-        if (p.fullName && p.matricNumber) return p;
-      }
-    } catch { /* ignore */ }
-    return null;
-  });
-
   const { toast, showToast } = useToast();
 
   // Receipt picking, drag & drop and paste
   const receiptUpload = useReceiptUpload({ setErrorMsg, showToast });
   const { receiptFile, clear: clearReceipt } = receiptUpload;
-
-  const clearSavedStudent = () => {
-    localStorage.removeItem('deptpay_saved_student');
-    setSavedStudent(null);
-    setFullName('');
-    setMatricNumber('');
-    setPhoneNumber('');
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -143,13 +115,9 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
       setSubmittedSuccess(result);
       import('canvas-confetti').then((m) => m.default({ particleCount: 80, spread: 60, origin: { y: 0.6 } })).catch(() => {});
 
-      try {
-        const toSave = { fullName: name, matricNumber: matric, phoneNumber: phone };
-        localStorage.setItem('deptpay_saved_student', JSON.stringify(toSave));
-        setSavedStudent(toSave);
-      } catch { /* ignore */ }
-
-      setFullName(''); setMatricNumber(''); setPhoneNumber(''); clearReceipt();
+      saveStudent({ fullName: name, matricNumber: matric, phoneNumber: phone });
+      resetFields();
+      clearReceipt();
     } catch (err: any) {
       setErrorMsg(err.message || 'Submission failed.');
     } finally {
