@@ -8,7 +8,7 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import type { Submission } from '../types';
-import { submitReceipt, getSubmissionsByMatric } from '../lib/api';
+import { getSubmissionsByMatric } from '../lib/api';
 import { getDepartmentName } from '../lib/utils';
 import { InstallPWA } from './InstallPWA';
 import { QrTicketModal } from './QrTicketModal';
@@ -21,6 +21,7 @@ import { useToast } from '../hooks/useToast';
 import { useReceiptUpload } from '../hooks/useReceiptUpload';
 import { useClassCampaigns } from '../hooks/useClassCampaigns';
 import { useStudentForm } from '../hooks/useStudentForm';
+import { useReceiptSubmission } from '../hooks/useReceiptSubmission';
 
 interface StudentPortalProps {
   classSlug: string;
@@ -52,9 +53,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
     clearSavedStudent,
   } = useStudentForm();
 
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [submittedSuccess, setSubmittedSuccess] = useState<Submission | null>(null);
 
   // Status Tracker State
   const [searchMatric, setSearchMatric] = useState('');
@@ -71,59 +70,22 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
   const receiptUpload = useReceiptUpload({ setErrorMsg, showToast });
   const { receiptFile, clear: clearReceipt } = receiptUpload;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg('');
-
-    if (!selectedCampaignId) return setErrorMsg('Please select a payment item.');
-    if (!fullName.trim()) return setErrorMsg('Please enter your full name.');
-    if (!matricNumber.trim()) return setErrorMsg('Please enter your matriculation number.');
-    if (!receiptFile) return setErrorMsg('Please upload a receipt.');
-
-    setIsSubmitting(true);
-    try {
-      const existing = await getSubmissionsByMatric(matricNumber, classId);
-      const campaignExisting = existing.filter((s) => s.campaign_id === selectedCampaignId);
-
-      const approved = campaignExisting.find((s) => s.status === 'approved');
-      if (approved) {
-        setErrorMsg('You already have an approved and verified payment for this item! Check the "Track Status" tab to view your confirmation.');
-        setIsSubmitting(false);
-        return;
-      }
-
-      const pending = campaignExisting.find((s) => s.status === 'pending');
-      if (pending) {
-        setErrorMsg('You already have a receipt pending verification for this item. Please wait for your class rep to review it.');
-        setIsSubmitting(false);
-        return;
-      }
-
-      await executeSubmission(selectedCampaignId, classId, fullName, matricNumber, phoneNumber, receiptFile);
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Could not check existing submissions. Please try again.');
-      setIsSubmitting(false);
-    }
-  };
-
-  const executeSubmission = async (
-    cId: string, classId: string, name: string, matric: string, phone: string, file: File
-  ) => {
-    setIsSubmitting(true);
-    try {
-      const result = await submitReceipt(cId, classId, name, matric, phone, file);
-      setSubmittedSuccess(result);
-      import('canvas-confetti').then((m) => m.default({ particleCount: 80, spread: 60, origin: { y: 0.6 } })).catch(() => {});
-
-      saveStudent({ fullName: name, matricNumber: matric, phoneNumber: phone });
-      resetFields();
-      clearReceipt();
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Submission failed.');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+  // Validation, duplicate check, upload, confetti and the success screen
+  const { isSubmitting, submittedSuccess, setSubmittedSuccess, handleSubmit } =
+    useReceiptSubmission({
+      classId,
+      campaignId: selectedCampaignId,
+      fullName,
+      matricNumber,
+      phoneNumber,
+      receiptFile,
+      setErrorMsg,
+      onSuccess: (student) => {
+        saveStudent(student);
+        resetFields();
+        clearReceipt();
+      },
+    });
 
   const handleSearchStatus = async () => {
     if (!searchMatric.trim()) return;
