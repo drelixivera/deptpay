@@ -12,7 +12,7 @@ export interface Profile {
 
 export interface Campaign {
   id: string;
-  class_id: string; // <-- NEW
+  class_id: string;
   title: string;
   course_code?: string;
   description?: string;
@@ -29,7 +29,7 @@ export type SubmissionStatus = 'pending' | 'approved' | 'rejected';
 
 export interface Submission {
   id: string;
-  class_id: string; // <-- NEW
+  class_id: string;
   campaign_id: string;
   full_name: string;
   matric_number: string;

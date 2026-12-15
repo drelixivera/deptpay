@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, CheckCircle, XCircle, ExternalLink, Calendar, Phone, CreditCard, AlertTriangle, Info, ArrowRight } from 'lucide-react';
 import type { Submission } from '../types';
+import { StatusBadge } from './ui/StatusBadge';
 
 interface ReceiptModalProps {
   submission: Submission | null;
@@ -100,15 +101,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
           <div>
             <div className="flex items-start justify-between pb-3 sm:pb-4 border-b border-slate-100">
               <div className="min-w-0 pr-2">
-                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-black uppercase tracking-wider ${
-                  submission.status === 'approved' 
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' 
-                    : submission.status === 'rejected'
-                    ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                    : 'bg-amber-50 text-amber-700 border border-amber-200'
-                }`}>
-                  {submission.status}
-                </span>
+                <StatusBadge status={submission.status} size="sm" className="sm:text-xs" />
                 <h3 className="text-base sm:text-xl font-bold text-slate-900 mt-1 truncate">{submission.full_name}</h3>
                 <p className="text-xs sm:text-sm font-mono text-emerald-700 font-extrabold">{submission.matric_number}</p>
               </div>
