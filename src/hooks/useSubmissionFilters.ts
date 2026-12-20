@@ -43,10 +43,13 @@ export function useSubmissionFilters(submissions: Submission[], resetKey: string
   });
 
   const totalPages = Math.ceil(filteredSubmissions.length / ITEMS_PER_PAGE);
-  const currentSubmissions = filteredSubmissions.slice(
-    (currentPage - 1) * ITEMS_PER_PAGE,
-    currentPage * ITEMS_PER_PAGE,
-  );
+// If the current page no longer exists (e.g. its last item was approved
+// out of the filter), fall back to the last valid page.
+const safePage = Math.min(currentPage, Math.max(1, totalPages));
+const currentSubmissions = filteredSubmissions.slice(
+  (safePage - 1) * ITEMS_PER_PAGE,
+  safePage * ITEMS_PER_PAGE,
+);
 
   const selectableOnPage = currentSubmissions.filter(isApprovable);
   const allPageSelected =
@@ -74,7 +77,7 @@ export function useSubmissionFilters(submissions: Submission[], resetKey: string
     setStatusFilter,
     searchQuery,
     setSearchQuery,
-    currentPage,
+    currentPage: safePage,
     setCurrentPage,
     selectedIds,
     setSelectedIds,

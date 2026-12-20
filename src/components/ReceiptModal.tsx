@@ -51,10 +51,12 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
   };
 
   const handleReject = async () => {
-    setActionLoading(true);
-    const finalReason = reason === 'other' ? customReason : reason;
-    try {
-      const result = await onReject(submission.id, finalReason);
+  const finalReason = (reason === 'other' ? customReason : reason).trim();
+  if (!finalReason) return;
+
+  setActionLoading(true);
+  try {
+    const result = await onReject(submission.id, finalReason);
       if (result !== false) {
         setRejecting(false);
         advanceOrClose();
@@ -213,7 +215,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                   </button>
                   <button
                     onClick={handleReject}
-                    disabled={actionLoading}
+                    disabled={actionLoading || (reason === 'other' && !customReason.trim())}
                     className="w-1/2 py-2.5 text-xs font-bold text-white bg-rose-600 rounded-xl hover:bg-rose-700 transition-colors disabled:opacity-50 cursor-pointer"
                   >
                     {actionLoading ? 'Rejecting...' : 'Confirm Reject'}

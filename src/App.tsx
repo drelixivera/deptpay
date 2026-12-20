@@ -18,10 +18,20 @@ const StudentPortalWrapper = () => {
   return <StudentPortal key={classSlug} classSlug={classSlug || 'che-300l'} />;
 };
 
+const SPLASH_KEY = 'deptpay_splash_seen';
+
+const hasSeenSplash = () => {
+  try {
+    return sessionStorage.getItem(SPLASH_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
 // We need a wrapper inside the Router to use useLocation
 const AppContent = () => {
   const [currentView, setCurrentView] = useState<'student' | 'admin'>('student');
-  const [showSplash, setShowSplash] = useState(true);
+  const [showSplash, setShowSplash] = useState(() => !hasSeenSplash());
   const [splashFade, setSplashFade] = useState(false);
   const location = useLocation();
 
@@ -29,17 +39,23 @@ const AppContent = () => {
   const pathParts = location.pathname.split('/');
   const currentSlug = pathParts[1] || 'che-300l';
 
-    useEffect(() => {
-    const timer = setTimeout(() => {
-      setSplashFade(true);
-      const closeTimer = setTimeout(() => {
-        setShowSplash(false);
-      }, 800); // Slower fade out
-      return () => clearTimeout(closeTimer);
-    }, 1200); // Timer's timeout
+useEffect(() => {
+  if (!showSplash) return;
 
-    return () => clearTimeout(timer);
-  }, []);
+  try {
+    sessionStorage.setItem(SPLASH_KEY, '1');
+  } catch {
+    /* storage unavailable, splash will just show again next time */
+  }
+
+  const fadeTimer = setTimeout(() => setSplashFade(true), 1200);
+  const hideTimer = setTimeout(() => setShowSplash(false), 2000);
+
+  return () => {
+    clearTimeout(fadeTimer);
+    clearTimeout(hideTimer);
+  };
+}, []);
 
     // Update document title and standard meta description dynamically
   useEffect(() => {
