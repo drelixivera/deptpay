@@ -1,12 +1,7 @@
-import { supabase, isSupabaseConfigured } from '../supabase';
+import { supabase } from '../supabase';
 import type { Campaign } from '../../types';
-import { getLocalCampaigns, saveLocalCampaigns, getLocalSubmissions, saveLocalSubmissions } from '../demoStore';
 
 export async function getCampaigns(classId?: string): Promise<Campaign[]> {
-  if (!isSupabaseConfigured) {
-    return getLocalCampaigns();
-  }
-  
   let query = supabase
     .from('campaigns')
     .select('*')
@@ -29,17 +24,6 @@ export async function getCampaigns(classId?: string): Promise<Campaign[]> {
 export async function createCampaign(
   campaign: Omit<Campaign, 'id' | 'created_at'>
 ): Promise<Campaign> {
-  if (!isSupabaseConfigured) {
-    const newCamp: Campaign = {
-      ...campaign,
-      id: 'camp-' + Date.now(),
-      created_at: new Date().toISOString(),
-    };
-    const current = getLocalCampaigns();
-    saveLocalCampaigns([newCamp, ...current]);
-    return newCamp;
-  }
-
   const { data, error } = await supabase
     .from('campaigns')
     .insert([campaign])
@@ -57,13 +41,6 @@ export async function updateCampaign(
     'bank_name' | 'account_number' | 'account_name'
   >>
 ): Promise<Campaign> {
-  if (!isSupabaseConfigured) {
-    const list = getLocalCampaigns();
-    const updated = list.map(c => (c.id === id ? { ...c, ...updates } : c));
-    saveLocalCampaigns(updated);
-    return updated.find(c => c.id === id)!;
-  }
-
   const { data, error } = await supabase
     .from('campaigns')
     .update(updates)
@@ -76,11 +53,6 @@ export async function updateCampaign(
 }
 
 export async function toggleCampaignStatus(id: string, is_active: boolean): Promise<void> {
-  if (!isSupabaseConfigured) {
-    const list = getLocalCampaigns().map(c => (c.id === id ? { ...c, is_active } : c));
-    saveLocalCampaigns(list);
-    return;
-  }
   const { error } = await supabase
     .from('campaigns')
     .update({ is_active })
@@ -90,14 +62,6 @@ export async function toggleCampaignStatus(id: string, is_active: boolean): Prom
 }
 
 export async function deleteCampaign(id: string): Promise<void> {
-  if (!isSupabaseConfigured) {
-    const list = getLocalCampaigns().filter(c => c.id !== id);
-    saveLocalCampaigns(list);
-    const subs = getLocalSubmissions().filter(s => s.campaign_id !== id);
-    saveLocalSubmissions(subs);
-    return;
-  }
-  
   const { error } = await supabase
     .from('campaigns')
     .delete()
@@ -105,3 +69,4 @@ export async function deleteCampaign(id: string): Promise<void> {
 
   if (error) throw error;
 }
+
