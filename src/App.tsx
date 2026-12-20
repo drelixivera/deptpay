@@ -15,7 +15,7 @@ const AdminPortal = lazy(() => import('./components/AdminPortal').then(m => ({ d
 const StudentPortalWrapper = () => {
   const { classSlug } = useParams();
   // If no slug is provided, default to 'che-300l'
-  return <StudentPortal classSlug={classSlug || 'che-300l'} />;
+  return <StudentPortal key={classSlug} classSlug={classSlug || 'che-300l'} />;
 };
 
 // We need a wrapper inside the Router to use useLocation
