@@ -132,7 +132,7 @@ export const AdminPortal: React.FC = () => {
   const approvedCount = submissions.filter((s) => s.status === 'approved').length;
   // how many approved students have actually collected their manual
   const collectedCount = submissions.filter(
-    (s) => s.status === 'approved' && s.collected_at !== null
+    (s) => s.status === 'approved' && s.collected_at != null
   ).length;
   const activeCampaignsCount = campaigns.filter(
     (c) => c.is_active && c.class_id === repProfile?.class_id
