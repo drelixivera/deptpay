@@ -163,11 +163,17 @@ export async function updateSubmissionStatus(
 }
 
 export async function markAsCollected(submissionId: string): Promise<void> {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('submissions')
     .update({ collected_at: new Date().toISOString() })
-    .eq('id', submissionId);
+    .eq('id', submissionId)
+    .is('collected_at', null)
+    .select('id');
 
   if (error) throw error;
+
+  if (!data || data.length === 0) {
+    throw new Error('Could not mark as collected. It may already be collected, or you may not have permission.');
+  }
 }
 

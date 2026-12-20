@@ -334,6 +334,7 @@ export const AdminPortal: React.FC = () => {
 
       {showDistribution && (
         <DistributionScanner
+          campaignId={lockedCampaignId}
           onClose={() => setShowDistribution(false)}
           onCollected={(submissionId, collectedAt) => {
             setSubmissions((prev) =>
