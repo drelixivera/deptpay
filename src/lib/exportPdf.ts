@@ -66,7 +66,8 @@ export async function exportSubmissionsToPDF(
   });
 
   // ---- Signature Block ----
-  let finalY = doc.lastAutoTable?.finalY || 50;
+type DocWithTable = jsPDF & { lastAutoTable?: { finalY: number } };
+let finalY = (doc as DocWithTable).lastAutoTable?.finalY || 50;
   const pageHeight = doc.internal.pageSize.getHeight();
   if (pageHeight - finalY < 40) {
     doc.addPage();
