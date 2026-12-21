@@ -55,7 +55,7 @@ useEffect(() => {
     clearTimeout(fadeTimer);
     clearTimeout(hideTimer);
   };
-}, []);
+}, [showSplash]);
 
     // Update document title and standard meta description dynamically
   useEffect(() => {
