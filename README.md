@@ -35,36 +35,37 @@ Built for **LAUTECH Engineering & Technology departments** (defaulting to **Chem
 - **Backend / Database**: Supabase (PostgreSQL, Auth, Storage Buckets, Row Level Security, RPC)
 - **PDF & Image Processing**: `jspdf`, `jspdf-autotable`, `browser-image-compression`
 - **QR & PWA**: `qrcode.react`, `html5-qrcode`, `vite-plugin-pwa`
-- **Build & Tooling**: Vite 8, Oxlint
+- **Build & Tooling**: Vite 8, Oxlint, Vitest
 
 ---
 
-## 📦 Getting Started
+## 📦 Getting Started & Setup
 
-### 1. Install Dependencies
+### 1. Prerequisites
+- Node.js (v18+ recommended)
+- npm
+
+### 2. Install Dependencies
 ```bash
 npm install
 ```
 
-### 2. Start Development Server
+### 3. Configure Environment Variables
+Copy `.env.example` to `.env`:
 ```bash
-npm run dev
+cp .env.example .env
 ```
+Open `.env` and fill in your Supabase project credentials (URL and Anon Key) from your [Supabase Dashboard](https://supabase.com) -> **Project Settings** -> **API**.
 
-> **Note:** When Supabase environment variables are not set, DeptPay runs out-of-the-box in **Demo Mode** using `localStorage` and pre-populated mock data.
+### 4. Connect to a Staging Supabase Project
+To set up your database schema on a staging or development Supabase project:
+1. Create a new project on [supabase.com](https://supabase.com).
+2. Apply migration files located in `supabase/migrations/` (or via the Supabase SQL Editor / CLI migrations).
+3. Ensure RLS policies and storage buckets are configured correctly.
 
-### 3. Available Scripts
-- `npm run dev` — Start the Vite development server
+### 5. Available Scripts
+- `npm run dev` — Start the Vite development server (`http://localhost:5173`)
 - `npm run build` — Type-check with `tsc -b` and build the production bundle & PWA service worker
+- `npm run test` — Run unit tests with Vitest
 - `npm run lint` — Run Oxlint across the project
 - `npm run preview` — Preview the production build locally
-
-### 4. Connect Live Supabase
-1. Create a project on [supabase.com](https://supabase.com).
-2. Run [`supabase/schema.sql`](./supabase/schema.sql) and [`supabase/002_security_hardening.sql`](./supabase/002_security_hardening.sql) in the Supabase SQL Editor (along with any multi-tenant `classes`/`profiles`/`collected_at` migrations configured in your project).
-3. Add your project URL and Anon Key to a `.env` file:
-   ```env
-   VITE_SUPABASE_URL=https://your-project.supabase.co
-   VITE_SUPABASE_ANON_KEY=your-anon-key
-   ```
-4. Restart the Vite server (`npm run dev`).

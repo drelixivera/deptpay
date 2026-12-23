@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { Submission } from '../types';
 import { exportSubmissionsToPDF } from '../lib/exportPdf';
+import { getClassName } from '../lib/api';
 import { ReceiptModal } from './ReceiptModal';
 import { DistributionScanner } from './DistributionScanner';
 import { Toast } from './ui/Toast';
@@ -107,14 +108,18 @@ export const AdminPortal: React.FC = () => {
         ? 'All_Departmental_Collections'
         : campaigns.find((c) => c.id === lockedCampaignId)?.title || 'Departmental_List';
 
-    const approved = filteredSubmissions.filter((s) => s.status === 'approved');
+    const approved = submissions.filter((s) => s.status === 'approved');
 
     if (approved.length === 0) {
       showToast('No approved submissions for this filter. Approve some receipts first.', 'error');
       return;
     }
 
-    const result = await exportSubmissionsToPDF(approved, campaignTitle);
+    const className = repProfile?.class_id
+      ? (await getClassName(repProfile.class_id)) || 'Class List'
+      : 'Class List';
+
+    const result = await exportSubmissionsToPDF(approved, campaignTitle, className);
 
     if (result.ok) {
       showToast(`Exported ${result.count} approved records to PDF!`, 'success');
@@ -132,7 +137,7 @@ export const AdminPortal: React.FC = () => {
   const approvedCount = submissions.filter((s) => s.status === 'approved').length;
   // how many approved students have actually collected their manual
   const collectedCount = submissions.filter(
-    (s) => s.status === 'approved' && s.collected_at !== null
+    (s) => s.status === 'approved' && s.collected_at != null
   ).length;
   const activeCampaignsCount = campaigns.filter(
     (c) => c.is_active && c.class_id === repProfile?.class_id
@@ -334,6 +339,7 @@ export const AdminPortal: React.FC = () => {
 
       {showDistribution && (
         <DistributionScanner
+          campaignId={lockedCampaignId}
           onClose={() => setShowDistribution(false)}
           onCollected={(submissionId, collectedAt) => {
             setSubmissions((prev) =>

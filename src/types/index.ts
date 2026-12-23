@@ -39,7 +39,7 @@ export interface Submission {
   rejection_reason?: string;
   created_at: string;
   reviewed_at?: string;
-  collected_at?: string;
+  collected_at?: string | null;
   campaign?: Campaign;
 }
 

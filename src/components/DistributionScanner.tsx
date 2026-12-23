@@ -1,21 +1,23 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Html5QrcodeScanner } from 'html5-qrcode';
-import { X, CheckCircle2, AlertTriangle, PackageCheck } from 'lucide-react';
+import { X, CheckCircle2, AlertTriangle, PackageCheck, XCircle } from 'lucide-react';
 import type { Submission } from '../types';
 import { markAsCollected } from '../lib/api';
 import { supabase } from '../lib/supabase';
 
 interface DistributionScannerProps {
+  campaignId: string;
   onClose: () => void;
   onCollected?: (submissionId: string, collectedAt: string) => void;
 }
 
-export const DistributionScanner: React.FC<DistributionScannerProps> = ({ onClose, onCollected }) => {
+export const DistributionScanner: React.FC<DistributionScannerProps> = ({ campaignId, onClose, onCollected }) => {
   const [scannedSubmission, setScannedSubmission] = useState<Submission | null>(null);
   const [error, setError] = useState('');
   const [isMarking, setIsMarking] = useState(false);
   const [cameraKey, setCameraKey] = useState(0);
   const scannerRef = useRef<Html5QrcodeScanner | null>(null);
+  const scanningRef = useRef(false);
 
   const stopScanner = async () => {
     const readerEl = document.getElementById('qr-reader');
@@ -70,7 +72,8 @@ export const DistributionScanner: React.FC<DistributionScannerProps> = ({ onClos
   }, [scannedSubmission, cameraKey]);
 
   const onScanSuccess = async (decodedText: string) => {
-    if (scannedSubmission) return;
+    if (scannedSubmission || scanningRef.current) return;
+    scanningRef.current = true;
 
     try {
       const { data, error } = await supabase
@@ -81,6 +84,7 @@ export const DistributionScanner: React.FC<DistributionScannerProps> = ({ onClos
 
       if (error || !data) {
         setError('Invalid QR Code. No matching submission found.');
+        scanningRef.current = false;
         return;
       }
 
@@ -88,10 +92,11 @@ export const DistributionScanner: React.FC<DistributionScannerProps> = ({ onClos
       setError('');
     } catch {
       setError('Failed to verify QR code.');
+      scanningRef.current = false;
     }
   };
 
-    const onScanFailure = () => {
+  const onScanFailure = () => {
     // We don't need to log every frame failure (it happens constantly while looking for a QR code)
   };
 
@@ -104,12 +109,23 @@ export const DistributionScanner: React.FC<DistributionScannerProps> = ({ onClos
       const collectedAt = new Date().toISOString();
       setScannedSubmission({ ...scannedSubmission, collected_at: collectedAt });
       onCollected?.(scannedSubmission.id, collectedAt);
-    } catch {
-      setError('Failed to mark as collected. Please try again.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to mark as collected. Please try again.');
     } finally {
       setIsMarking(false);
     }
   };
+
+  const handleScanNext = () => {
+    setScannedSubmission(null);
+    setError('');
+    scanningRef.current = false;
+    setCameraKey((prev) => prev + 1);
+  };
+
+  const isCollected = Boolean(scannedSubmission?.collected_at);
+  const wrongItem = scannedSubmission ? scannedSubmission.campaign_id !== campaignId : false;
+  const isNotApproved = scannedSubmission ? scannedSubmission.status !== 'approved' : false;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/90 backdrop-blur-sm p-4">
@@ -145,9 +161,19 @@ export const DistributionScanner: React.FC<DistributionScannerProps> = ({ onClos
           {/* If a code is scanned, show the result card */}
           {scannedSubmission && (
             <div className="text-center animate-in zoom-in-95">
-              {scannedSubmission.collected_at ? (
+              {error && (
+                <div className="mb-4 p-3 bg-rose-50 text-rose-700 text-sm rounded-xl flex items-center gap-2 text-left">
+                  <AlertTriangle className="w-4 h-4 shrink-0" /> {error}
+                </div>
+              )}
+
+              {isCollected ? (
                 <div className="w-16 h-16 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-4">
                   <AlertTriangle className="w-8 h-8" />
+                </div>
+              ) : wrongItem || isNotApproved ? (
+                <div className="w-16 h-16 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <XCircle className="w-8 h-8" />
                 </div>
               ) : (
                 <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -156,8 +182,26 @@ export const DistributionScanner: React.FC<DistributionScannerProps> = ({ onClos
               )}
 
               <h3 className="text-xl font-bold text-slate-900">
-                {scannedSubmission.collected_at ? 'Already Collected' : 'Payment Verified'}
+                {isCollected
+                  ? 'Already Collected'
+                  : wrongItem
+                  ? 'Wrong Payment Item'
+                  : isNotApproved
+                  ? 'Not Approved'
+                  : 'Payment Verified'}
               </h3>
+
+              {wrongItem && (
+  <p className="mt-2 text-sm text-rose-600 font-medium">
+    This QR is for "{scannedSubmission.campaign?.title || 'another item'}", not the item being handed out.
+  </p>
+)}
+
+{isNotApproved && !wrongItem && !isCollected && (
+  <p className="mt-2 text-sm text-rose-600 font-medium">
+    Payment is {scannedSubmission.status}. Do not hand over.
+  </p>
+)}
               
               <div className="mt-6 bg-slate-50 p-4 rounded-2xl border border-slate-200 text-left">
                 <div className="flex justify-between items-center mb-3">
@@ -182,40 +226,39 @@ export const DistributionScanner: React.FC<DistributionScannerProps> = ({ onClos
                 </div>
               </div>
 
-              {scannedSubmission.status !== 'approved' && !scannedSubmission.collected_at && (
-                <div className="mt-4 p-3 bg-rose-50 text-rose-700 text-sm rounded-xl font-bold">
-                  ⚠️ Cannot hand over manual. Payment is not Approved.
-                </div>
-              )}
-
-              {scannedSubmission.collected_at ? (
+              {isCollected ? (
                 <div className="mt-6">
                   <p className="text-sm text-slate-500 mb-4">
-                    Collected on {new Date(scannedSubmission.collected_at).toLocaleString('en-GB')}
+                    Collected on {new Date(scannedSubmission.collected_at!).toLocaleString('en-GB')}
                   </p>
                   <button
-                    onClick={() => { 
-                      setScannedSubmission(null); 
-                      setError(''); 
-                      setCameraKey(prev => prev + 1); 
-                    }}
-                    className="w-full py-3 bg-slate-900 text-white font-bold rounded-xl cursor-pointer"
+                    onClick={handleScanNext}
+                    className="w-full py-3 bg-slate-900 text-white font-bold rounded-xl cursor-pointer hover:bg-slate-800 transition-colors"
+                  >
+                    Scan Next Student
+                  </button>
+                </div>
+              ) : wrongItem || isNotApproved ? (
+                <div className="mt-6">
+                  <button
+                    onClick={handleScanNext}
+                    className="w-full py-3 bg-slate-900 text-white font-bold rounded-xl cursor-pointer hover:bg-slate-800 transition-colors"
                   >
                     Scan Next Student
                   </button>
                 </div>
               ) : (
                 <div className="mt-6 flex gap-2">
-                    <button
+                  <button
                     onClick={handleClose}
-                    className="flex-1 py-3 bg-slate-100 text-slate-700 font-bold rounded-xl cursor-pointer"
+                    className="flex-1 py-3 bg-slate-100 text-slate-700 font-bold rounded-xl cursor-pointer hover:bg-slate-200 transition-colors"
                   >
                     Cancel
                   </button>
                   <button
                     onClick={handleConfirmCollection}
-                    disabled={isMarking || scannedSubmission.status !== 'approved'}
-                    className="flex-1 py-3 bg-emerald-600 text-white font-bold rounded-xl disabled:opacity-50 flex items-center justify-center gap-2"
+                    disabled={isMarking || isNotApproved || isCollected || wrongItem}
+                    className="flex-1 py-3 bg-emerald-600 text-white font-bold rounded-xl disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer hover:bg-emerald-700 transition-colors"
                   >
                     {isMarking ? 'Saving...' : 'Confirm Handover'}
                   </button>

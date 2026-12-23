@@ -2,9 +2,12 @@ import type { Submission } from '../types';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
+const LAUTECH = 'LAUTECH';
+
 export async function exportSubmissionsToPDF(
   submissions: Submission[],
   campaignTitle: string,
+  className: string,
 ): Promise<{ ok: true; count: number } | { ok: false; reason: string }> {
   if (!submissions || submissions.length === 0) {
     return { ok: false, reason: 'No approved submissions to export.' };
@@ -26,12 +29,17 @@ export async function exportSubmissionsToPDF(
   // ---- Header Block ----
   doc.setFontSize(16);
   doc.setFont('helvetica', 'bold');
-  doc.text('LAUTECH Chemical Engineering - Official Payment List', 14, 20);
+  doc.text(`${LAUTECH} - ${className}`, 14, 18);
 
-  doc.setFontSize(11);
+  doc.setFontSize(12);
+  doc.setFont('helvetica', 'bold');
+  doc.text('Official Payment List', 14, 25);
+
+  doc.setFontSize(10);
   doc.setFont('helvetica', 'normal');
-  doc.text(`Campaign: ${campaignTitle}`, 14, 28);
-  doc.text(`Exported: ${exportDate}`, 14, 34);
+  doc.text(`Item: ${campaignTitle}`, 14, 32);
+  doc.text(`Exported: ${exportDate}`, 14, 38);
+  doc.text(`Total approved: ${sorted.length}`, 14, 44);
 
   // ---- Prepare Table Data (Only S/N, Matric, and Name) ----
   const tableData = sorted.map((sub, index) => [
@@ -42,7 +50,7 @@ export async function exportSubmissionsToPDF(
 
   // ---- Generate Table ----
   autoTable(doc, {
-    startY: 45, // Start table below the header text
+    startY: 50, // Start table below the header text
     head: [['S/N', 'Matric Number', 'Full Name']],
     body: tableData,
     theme: 'grid',
@@ -56,6 +64,35 @@ export async function exportSubmissionsToPDF(
     },
     // No foot (Total) row.
   });
+
+  // ---- Signature Block ----
+type DocWithTable = jsPDF & { lastAutoTable?: { finalY: number } };
+let finalY = (doc as DocWithTable).lastAutoTable?.finalY || 50;
+  const pageHeight = doc.internal.pageSize.getHeight();
+  if (pageHeight - finalY < 40) {
+    doc.addPage();
+    finalY = 20;
+  }
+
+  const sigY = finalY + 15;
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'normal');
+  doc.text('Class Rep: ______________  Date: ________', 14, sigY);
+  doc.text('Received by (HOD/Lecturer): ______________  Date: ________', 14, sigY + 10);
+
+  // ---- Footer: Page X of Y ----
+  const pageCount = doc.getNumberOfPages();
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'normal');
+    doc.text(
+      `Page ${i} of ${pageCount}`,
+      doc.internal.pageSize.getWidth() / 2,
+      doc.internal.pageSize.getHeight() - 10,
+      { align: 'center' },
+    );
+  }
 
   // ---- Save File ----
   const safeFilename = `${campaignTitle.replace(/[^a-zA-Z0-9]/g, '_')}_Official_List.pdf`;

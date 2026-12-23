@@ -10,6 +10,7 @@ export function useClassCampaigns(classSlug: string) {
   const [loading, setLoading] = useState(navigator.onLine);
   const [classId, setClassId] = useState<string>('');
   const [networkError, setNetworkError] = useState(!navigator.onLine);
+  const [classNotFound, setClassNotFound] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -21,6 +22,12 @@ export function useClassCampaigns(classSlug: string) {
     }
 
     const loadData = async () => {
+      if (mounted) {
+        setClassNotFound(false);
+        setNetworkError(false);
+        setLoading(true);
+      }
+
       try {
         const { data: classData, error: classError } = await supabase
           .from('classes')
@@ -28,8 +35,17 @@ export function useClassCampaigns(classSlug: string) {
           .eq('slug', classSlug)
           .single();
 
-        if (classError || !classData) {
+        if (classError?.code === 'PGRST116' || !classData) {
           console.error('Class not found for slug:', classSlug);
+          if (mounted) {
+            setClassNotFound(true);
+            setNetworkError(false);
+          }
+          return;
+        }
+
+        if (classError) {
+          console.error('Error fetching class:', classError);
           if (mounted) setNetworkError(true);
           return;
         }
@@ -66,6 +82,7 @@ export function useClassCampaigns(classSlug: string) {
     classId,
     loading,
     networkError,
+    classNotFound,
     selectedCampaignId,
     setSelectedCampaignId,
     selectedCampaign,

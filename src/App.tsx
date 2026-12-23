@@ -5,6 +5,7 @@ import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation } from '
 import { Navbar } from './components/Navbar';
 import { StudentPortal } from './components/StudentPortal';
 import { SplashScreen } from './components/SplashScreen';
+import { SetupRequired } from './components/SetupRequired';
 import { isSupabaseConfigured } from './lib/supabase';
 import { formatClassSlug, getClassInfoForMeta } from './lib/utils';
 
@@ -14,13 +15,23 @@ const AdminPortal = lazy(() => import('./components/AdminPortal').then(m => ({ d
 const StudentPortalWrapper = () => {
   const { classSlug } = useParams();
   // If no slug is provided, default to 'che-300l'
-  return <StudentPortal classSlug={classSlug || 'che-300l'} />;
+  return <StudentPortal key={classSlug} classSlug={classSlug || 'che-300l'} />;
+};
+
+const SPLASH_KEY = 'deptpay_splash_seen';
+
+const hasSeenSplash = () => {
+  try {
+    return sessionStorage.getItem(SPLASH_KEY) === '1';
+  } catch {
+    return false;
+  }
 };
 
 // We need a wrapper inside the Router to use useLocation
 const AppContent = () => {
   const [currentView, setCurrentView] = useState<'student' | 'admin'>('student');
-  const [showSplash, setShowSplash] = useState(true);
+  const [showSplash, setShowSplash] = useState(() => !hasSeenSplash());
   const [splashFade, setSplashFade] = useState(false);
   const location = useLocation();
 
@@ -28,17 +39,23 @@ const AppContent = () => {
   const pathParts = location.pathname.split('/');
   const currentSlug = pathParts[1] || 'che-300l';
 
-    useEffect(() => {
-    const timer = setTimeout(() => {
-      setSplashFade(true);
-      const closeTimer = setTimeout(() => {
-        setShowSplash(false);
-      }, 800); // Slower fade out
-      return () => clearTimeout(closeTimer);
-    }, 1200); // Timer's timeout
+useEffect(() => {
+  if (!showSplash) return;
 
-    return () => clearTimeout(timer);
-  }, []);
+  try {
+    sessionStorage.setItem(SPLASH_KEY, '1');
+  } catch {
+    /* storage unavailable, splash will just show again next time */
+  }
+
+  const fadeTimer = setTimeout(() => setSplashFade(true), 1200);
+  const hideTimer = setTimeout(() => setShowSplash(false), 2000);
+
+  return () => {
+    clearTimeout(fadeTimer);
+    clearTimeout(hideTimer);
+  };
+}, [showSplash]);
 
     // Update document title and standard meta description dynamically
   useEffect(() => {
@@ -60,6 +77,33 @@ const AppContent = () => {
     metaDesc.setAttribute('content', description);
   }, [currentSlug]);
 
+  if (!isSupabaseConfigured) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-900 selection:bg-emerald-500 selection:text-white">
+        <Navbar 
+          currentView={currentView} 
+          onViewChange={setCurrentView} 
+          classSlug={currentSlug} 
+        />
+        <main className="flex-1 flex items-center justify-center pb-16">
+          <SetupRequired />
+        </main>
+        <footer className="border-t border-slate-200 bg-white py-6 sm:py-8 text-xs text-slate-500">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
+            <div>
+              <p className="font-bold text-slate-800">
+                DeptPay • Class Receipt Verification Portal
+              </p>
+              <p className="text-slate-400 mt-1">
+                © 2026 DeptPay. All rights reserved.
+              </p>
+            </div>
+          </div>
+        </footer>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-900 selection:bg-emerald-500 selection:text-white">
       {showSplash && <SplashScreen fadeOut={splashFade} classSlug={currentSlug} />}
@@ -70,17 +114,6 @@ const AppContent = () => {
         onViewChange={setCurrentView} 
         classSlug={currentSlug} 
       />
-
-      {!isSupabaseConfigured && (
-        <aside aria-label="Supabase Demo Mode Notification" className="bg-amber-50 border-b border-amber-200/80 px-4 py-2 text-xs text-amber-900">
-          <div className="max-w-7xl mx-auto flex items-center justify-center gap-2 text-center">
-            <span className="flex h-2 w-2 rounded-full bg-amber-500 animate-pulse"></span>
-            <p>
-              <strong>Running in Demo Mode:</strong> Actions are currently saved locally.
-            </p>
-          </div>
-        </aside>
-      )}
 
       <main className="flex-1 pb-16">
         {currentView === 'student' ? (
@@ -127,3 +160,4 @@ export function App() {
 }
 
 export default App;
+

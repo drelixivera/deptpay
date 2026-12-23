@@ -37,23 +37,6 @@ export default defineConfig({
             purpose: 'maskable' // Dedicated maskable icon
           }
         ],
-        // Add the screenshots here
-        screenshots: [
-          {
-            src: 'icon-512x512.png', // Using the icon as a placeholder
-            sizes: '512x512',
-            type: 'image/png',
-            form_factor: 'wide',
-            label: 'DeptPay Desktop Dashboard'
-          },
-          {
-            src: 'icon-512x512.png', // Using the icon as a placeholder
-            sizes: '512x512',
-            type: 'image/png',
-            form_factor: 'narrow',
-            label: 'DeptPay Mobile Portal'
-          }
-        ]
       },
       workbox: {
         // SAFETY: Never cache Supabase database requests

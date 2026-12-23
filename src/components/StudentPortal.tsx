@@ -6,6 +6,7 @@ import {
   Receipt,
   FileCheck2,
   ChevronDown,
+  SearchX,
 } from 'lucide-react';
 import type { Submission } from '../types';
 import { getSubmissionsByMatric } from '../lib/api';
@@ -34,6 +35,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
     classId,
     loading,
     networkError,
+    classNotFound,
     selectedCampaignId,
     setSelectedCampaignId,
     selectedCampaign,
@@ -102,6 +104,23 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({ classSlug }) => {
       setIsSearching(false);
     }
   };
+
+  if (classNotFound) {
+    return (
+      <div className="min-h-[70vh] flex flex-col items-center justify-center px-4 text-center animate-in fade-in duration-200">
+        <div className="w-20 h-20 bg-rose-50 rounded-full flex items-center justify-center mb-6">
+          <SearchX className="w-10 h-10 text-rose-600" />
+        </div>
+        <h2 className="text-xl sm:text-2xl font-black text-slate-900 mb-2">Class not found</h2>
+        <p className="text-sm text-slate-500 max-w-sm mb-8">
+          The link may be mistyped. Please ask your class rep for the correct link.
+        </p>
+        <button onClick={() => window.location.href = '/'} className="px-8 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl transition-colors shadow-xs cursor-pointer">
+          Go to home
+        </button>
+      </div>
+    );
+  }
 
   if (networkError) {
     return (
