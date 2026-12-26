@@ -102,10 +102,15 @@ export async function submitReceipt(
 
   const receiptUrl = publicUrlData.publicUrl;
 
+  // We create the id ourselves so we can find this exact row afterwards,
+  // without needing the receipt URL back from the database.
+  const submissionId = crypto.randomUUID();
+
   const { error: insertError } = await supabase
     .from('submissions')
     .insert([
       {
+        id: submissionId,
         campaign_id: campaignId,
         class_id: classId,
         full_name: fullName.trim(),
@@ -128,7 +133,7 @@ export async function submitReceipt(
   }
 
   const created = await getMySubmissions(cleanMatric, classId);
-  const match = created.find(s => s.receipt_url === receiptUrl);
+  const match = created.find(s => s.id === submissionId);
 
   if (!match) {
     throw new Error(
@@ -176,4 +181,3 @@ export async function markAsCollected(submissionId: string): Promise<void> {
     throw new Error('Could not mark as collected. It may already be collected, or you may not have permission.');
   }
 }
-
