@@ -86,7 +86,7 @@ export async function submitReceipt(
   }
 
   const fileExt = receiptFile.name.split('.').pop()?.toLowerCase() || 'jpg';
-  const fileName = `${Date.now()}_${cleanMatric.replace(/[^a-zA-Z0-9]/g, '_')}.${fileExt}`;
+  const fileName = `${crypto.randomUUID()}.${fileExt}`;
 
   const { error: uploadError } = await supabase.storage
     .from('receipts')
