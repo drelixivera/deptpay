@@ -21,14 +21,22 @@ export async function getCurrentRepProfile(): Promise<Profile | null> {
   if (!user) return null;
 
   const { data, error } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('id', user.id)
-    .single();
+    .from('class_members')
+    .select('user_id, class_id, role')
+    .eq('user_id', user.id)
+    .order('created_at', { ascending: true })
+    .limit(1)
+    .maybeSingle();
 
   if (error) {
     console.error('Error fetching rep profile:', error);
     return null;
   }
-  return data;
+  if (!data) return null;
+
+  return {
+    id: data.user_id,
+    class_id: data.class_id,
+    role: data.role,
+  };
 }

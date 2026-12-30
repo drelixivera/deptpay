@@ -23,9 +23,9 @@ begin
     (class_a, 'RLS Test A', 'rls-test-a'),
     (class_b, 'RLS Test B', 'rls-test-b');
 
-  insert into public.profiles (id, class_id, role) values
-    (user_a, class_a, 'rep'),
-    (user_b, class_b, 'rep');
+  insert into public.class_members (class_id, user_id, role) values
+    (class_a, user_a, 'head_rep'),
+    (class_b, user_b, 'head_rep');
 
   -- Inactive on purpose: active items are public by design.
   insert into public.campaigns
@@ -55,8 +55,11 @@ begin
   select count(*) into n from public.campaigns where id = camp_b;
   assert n = 0, 'LEAK: rep A can read a class B inactive campaign';
 
-  select count(*) into n from public.profiles where id = user_b;
-  assert n = 0, 'LEAK: rep A can read rep B profile';
+  select count(*) into n from public.class_members where user_id = user_a;
+  assert n = 1, 'rep A cannot read their own membership';
+
+  select count(*) into n from public.class_members where user_id = user_b;
+  assert n = 0, 'LEAK: rep A can read rep B membership';
 
   update public.submissions set status = 'approved' where id = sub_b;
   get diagnostics n = row_count;
