@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { evaluateAppRoute, evaluateSuperAdminRoute } from '../authGuards';
+import { evaluateAppRoute, evaluateSuperAdminRoute, evaluateAppScreenState } from '../authGuards';
 
 describe('evaluateAppRoute', () => {
   it('returns loading when loading is true', () => {
@@ -40,3 +40,49 @@ describe('evaluateSuperAdminRoute', () => {
     expect(evaluateSuperAdminRoute({ loading: false, isAuthenticated: true, isSuperAdmin: true })).toBe('allowed');
   });
 });
+
+describe('evaluateAppScreenState', () => {
+  it('returns loading when loading is true', () => {
+    expect(evaluateAppScreenState({ loading: true, error: null, isAuthenticated: true, profile: null })).toBe('loading');
+  });
+
+  it('returns error when error is present', () => {
+    expect(evaluateAppScreenState({ loading: false, error: 'Failed', isAuthenticated: true, profile: null })).toBe('error');
+  });
+
+  it('returns login when not authenticated', () => {
+    expect(evaluateAppScreenState({ loading: false, error: null, isAuthenticated: false, profile: null })).toBe('login');
+  });
+
+  it('returns no_class when authenticated but profile or class_id is missing', () => {
+    expect(evaluateAppScreenState({ loading: false, error: null, isAuthenticated: true, profile: null })).toBe('no_class');
+  });
+
+  it('returns pending when class status is pending', () => {
+    expect(evaluateAppScreenState({
+      loading: false,
+      error: null,
+      isAuthenticated: true,
+      profile: { class_id: '123', class_status: 'pending' },
+    })).toBe('pending');
+  });
+
+  it('returns dashboard when class status is active', () => {
+    expect(evaluateAppScreenState({
+      loading: false,
+      error: null,
+      isAuthenticated: true,
+      profile: { class_id: '123', class_status: 'active' },
+    })).toBe('dashboard');
+  });
+
+  it('returns other_status when class status is suspended', () => {
+    expect(evaluateAppScreenState({
+      loading: false,
+      error: null,
+      isAuthenticated: true,
+      profile: { class_id: '123', class_status: 'suspended' },
+    })).toBe('other_status');
+  });
+});
+

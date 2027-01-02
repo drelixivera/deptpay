@@ -13,3 +13,14 @@ export async function getClassName(classId: string): Promise<string | null> {
   }
   return data.name;
 }
+
+export async function getDepartments(): Promise<{ id: string; code: string; name: string }[]> {
+  const { data, error } = await supabase
+    .from('departments')
+    .select('id, code, name')
+    .order('name');
+
+  if (error) throw error;
+  return data || [];
+}
+

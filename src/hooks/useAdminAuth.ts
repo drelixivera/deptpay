@@ -18,8 +18,13 @@ export function useAdminAuth() {
       .then(async (user) => {
         if (user) {
           setIsAuthenticated(true);
-          const profile = await getCurrentRepProfile();
-          setRepProfile(profile);
+          try {
+            const profile = await getCurrentRepProfile();
+            setRepProfile(profile);
+          } catch (err) {
+            console.error('Error fetching profile in useAdminAuth:', err);
+            setRepProfile(null);
+          }
         }
       })
       .finally(() => setAuthLoading(false));
@@ -29,8 +34,13 @@ export function useAdminAuth() {
   const login = useCallback(async (email: string, password: string) => {
     await signInRep(email, password);
     setIsAuthenticated(true);
-    const profile = await getCurrentRepProfile();
-    setRepProfile(profile);
+    try {
+      const profile = await getCurrentRepProfile();
+      setRepProfile(profile);
+    } catch (err) {
+      console.error('Error fetching profile on login:', err);
+      setRepProfile(null);
+    }
   }, []);
 
   const logout = useCallback(async () => {
