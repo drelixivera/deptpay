@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { UserCog } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 interface LoginScreenProps {
   // Signs the rep in. Should throw if the login fails.
@@ -84,8 +85,13 @@ export const LoginScreen = ({ onLogin }: LoginScreenProps) => {
           </button>
         </form>
 
-        <div className="mt-5 pt-4 border-t border-slate-100 text-[11px] text-slate-400">
-          Authorized reps only
+        <div className="mt-5 pt-4 border-t border-slate-100 text-xs text-slate-500 flex items-center justify-between">
+          <Link to="/signup" className="text-emerald-600 font-bold hover:underline">
+            Create account
+          </Link>
+          <Link to="/forgot-password" className="text-emerald-600 font-bold hover:underline">
+            Forgot password?
+          </Link>
         </div>
       </div>
     </div>

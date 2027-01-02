@@ -7,7 +7,6 @@ import { DistributionScanner } from './DistributionScanner';
 import { Toast } from './ui/Toast';
 import { CampaignFormModal } from './CampaignFormModal';
 import { ManageCampaignsModal } from './ManageCampaignsModal';
-import { LoginScreen } from './LoginScreen';
 import { CampaignPicker } from './CampaignPicker';
 import { MetricsGrid } from './MetricsGrid';
 import { SubmissionsToolbar } from './SubmissionsToolbar';
@@ -22,10 +21,11 @@ import { useAdminData } from '../hooks/useAdminData';
 import { useSubmissionFilters, ITEMS_PER_PAGE } from '../hooks/useSubmissionFilters';
 import { useSubmissionActions } from '../hooks/useSubmissionActions';
 import { useCampaignActions } from '../hooks/useCampaignActions';
+import { Navigate } from 'react-router-dom';
 
 export const AdminPortal: React.FC = () => {
   // Auth
-  const { isAuthenticated, authLoading, repProfile, login: handleLogin, logout } = useAdminAuth();
+  const { isAuthenticated, authLoading, repProfile, logout } = useAdminAuth();
 
   // Campaign Lock State
   const [lockedCampaignId, setLockedCampaignId] = useState<string>('');
@@ -170,7 +170,7 @@ export const AdminPortal: React.FC = () => {
   }
 
   if (!isAuthenticated) {
-    return <LoginScreen onLogin={handleLogin} />;
+    return <Navigate to="/login" replace />;
   }
 
   // ---------------------------------------------------------------------------
