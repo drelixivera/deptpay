@@ -40,3 +40,40 @@ export async function getCurrentRepProfile(): Promise<Profile | null> {
     role: data.role,
   };
 }
+
+export async function signUpRep(email: string, password: string) {
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: {
+      emailRedirectTo: window.location.origin + '/app',
+    },
+  });
+  if (error) throw error;
+  return data.user;
+}
+
+export async function forgotPassword(email: string) {
+  const { data, error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.origin + '/reset-password',
+  });
+  if (error) throw error;
+  return data;
+}
+
+export async function resetPassword(newPassword: string) {
+  const { data, error } = await supabase.auth.updateUser({
+    password: newPassword,
+  });
+  if (error) throw error;
+  return data.user;
+}
+
+export async function isSuperAdmin(): Promise<boolean> {
+  const { data, error } = await supabase.rpc('is_super_admin');
+  if (error) {
+    console.error('Error checking super admin:', error);
+    return false;
+  }
+  return Boolean(data);
+}
