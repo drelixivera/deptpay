@@ -22,22 +22,61 @@ export async function getCurrentRepProfile(): Promise<Profile | null> {
 
   const { data, error } = await supabase
     .from('class_members')
-    .select('user_id, class_id, role')
-    .eq('user_id', user.id)
-    .order('created_at', { ascending: true })
-    .limit(1)
-    .maybeSingle();
+    .select('user_id, class_id, role, created_at, classes(id, status, name, slug, level, session)')
+    .eq('user_id', user.id);
 
   if (error) {
-    console.error('Error fetching rep profile:', error);
-    return null;
+    throw error;
   }
-  if (!data) return null;
+  if (!data || data.length === 0) return null;
+
+  const memberships = data.map((m: any) => {
+    const cls = Array.isArray(m.classes) ? m.classes[0] : m.classes;
+    return {
+      userId: m.user_id,
+      classId: m.class_id,
+      role: m.role,
+      status: cls?.status || 'unknown',
+      name: cls?.name || '',
+      slug: cls?.slug || '',
+      level: cls?.level,
+      session: cls?.session,
+    };
+  });
+
+  const getStatusPriority = (status: string) => {
+    if (status === 'active') return 1;
+    if (status === 'pending') return 2;
+    return 3;
+  };
+
+  memberships.sort((a, b) => {
+    const pA = getStatusPriority(a.status);
+    const pB = getStatusPriority(b.status);
+    if (pA !== pB) return pA - pB;
+    const slugComp = a.slug.localeCompare(b.slug);
+    if (slugComp !== 0) return slugComp;
+    return a.classId.localeCompare(b.classId);
+  });
+
+  const chosen = memberships[0];
+
+  const activeClasses = memberships.filter(m => m.status === 'active');
+  if (activeClasses.length > 1) {
+    console.warn(
+      `User ${user.id} has ${activeClasses.length} active classes. Choosing active class ${chosen.classId} (${chosen.slug}) in stable order.`
+    );
+  }
 
   return {
-    id: data.user_id,
-    class_id: data.class_id,
-    role: data.role,
+    id: chosen.userId,
+    class_id: chosen.classId,
+    role: chosen.role,
+    class_status: chosen.status,
+    class_name: chosen.name,
+    class_slug: chosen.slug,
+    class_level: chosen.level,
+    class_session: chosen.session,
   };
 }
 

@@ -8,6 +8,11 @@ export interface Profile {
   id: string;
   class_id: string;
   role: string;
+  class_status?: string;
+  class_name?: string;
+  class_slug?: string;
+  class_level?: number;
+  class_session?: string;
 }
 
 export interface Campaign {

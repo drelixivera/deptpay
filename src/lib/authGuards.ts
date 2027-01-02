@@ -34,3 +34,28 @@ export function evaluateSuperAdminRoute({
   if (!isSuperAdmin) return 'denied';
   return 'allowed';
 }
+
+export type AppScreenState = 'loading' | 'error' | 'login' | 'no_class' | 'pending' | 'dashboard' | 'other_status';
+
+export function evaluateAppScreenState({
+  loading,
+  error,
+  isAuthenticated,
+  profile,
+}: {
+  loading: boolean;
+  error: boolean | string | null;
+  isAuthenticated: boolean;
+  profile: { class_id?: string; class_status?: string } | null;
+}): AppScreenState {
+  if (loading) return 'loading';
+  if (error) return 'error';
+  if (!isAuthenticated) return 'login';
+  if (!profile || !profile.class_id) return 'no_class';
+
+  const status = profile.class_status;
+  if (status === 'pending') return 'pending';
+  if (status === 'active') return 'dashboard';
+  return 'other_status';
+}
+
